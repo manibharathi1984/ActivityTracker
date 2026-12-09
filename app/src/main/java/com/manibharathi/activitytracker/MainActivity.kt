@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private val bg=Color.rgb(247,247,253); private val ink=Color.rgb(27,27,61)
     private val teal=Color.rgb(103,75,235); private val muted=Color.rgb(119,122,151)
     private lateinit var body:LinearLayout
+    private lateinit var pageScroll:ScrollView
     private var tab="Walking"; private var tapPage="Single Tap"
     private val taps by lazy { getSharedPreferences("tap_activity",0) }
     private val refreshHandler=Handler(Looper.getMainLooper())
@@ -35,7 +36,8 @@ class MainActivity : Activity() {
 
     private fun draw(){
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
-        val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
+        val previousScroll=if(::pageScroll.isInitialized)pageScroll.scrollY else 0
+        val scroll=ScrollView(this);pageScroll=scroll;body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(12),dp(10),dp(12),dp(10));elevation=dp(12).toFloat()}
         nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
@@ -51,7 +53,7 @@ class MainActivity : Activity() {
             }
             nav.addView(item,LinearLayout.LayoutParams(0,dp(66),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
-        root.addView(nav);setContentView(root)
+        root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun walking(){
