@@ -19,6 +19,8 @@ object TrackerPrefs {
     fun startMinute(c: Context) = p(c).getInt("start_minute", 6 * 60)
     fun endMinute(c: Context) = p(c).getInt("end_minute", 18 * 60)
     fun goal(c: Context) = p(c).getInt("goal", 10000)
+    fun autoRefreshSeconds(c: Context) = p(c).getInt("auto_refresh_seconds", 10).coerceIn(5, 300)
+    fun setAutoRefreshSeconds(c: Context, value: Int) { p(c).edit().putInt("auto_refresh_seconds", value.coerceIn(5, 300)).apply() }
     fun enabled(c: Context) = p(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, v: Boolean) { p(c).edit().putBoolean("enabled", v).apply() }
     fun setStart(c: Context, v: Int) { p(c).edit().putInt("start_minute", v).apply() }
