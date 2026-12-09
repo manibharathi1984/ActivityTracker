@@ -3,6 +3,9 @@ package com.manibharathi.activitytracker
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.res.ColorStateList
+import android.widget.PopupMenu
+import android.widget.FrameLayout
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -50,16 +53,28 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   page.addView(space(17));page.addView(label("Your activities",19f,ink,true));page.addView(label("$completed completed  •  ${items.size-completed} remaining",11f,muted,false));page.addView(space(7))
   val visible=items.filter{filter=="All"||(filter=="Completed"&&isDone(it.id,date))||(filter=="Pending"&&!isDone(it.id,date))}
   visible.forEach{item->
-   val card=card();val row=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
+   val itemCard=card()
+   val line=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
+   line.addView(categoryIcon(item.category),LayoutParams(dp(48),dp(48)).apply{rightMargin=dp(11)})
    val info=LinearLayout(host).apply{orientation=VERTICAL}
-   info.addView(label(item.name,14f,ink,true));info.addView(label("${item.category}  •  ${item.target.ifBlank{"No target"}}  •  ${item.frequency}",10f,muted,false))
-   row.addView(info,LayoutParams(0,-2,1f))
-   row.addView(action(if(isDone(item.id,date))"✓ Done" else "○ Pending",if(isDone(item.id,date))Color.rgb(226,248,238) else Color.rgb(239,236,255),if(isDone(item.id,date))green else purple){toggle(item.id);render()})
-   card.addView(row)
-   val actions=LinearLayout(host).apply{gravity=Gravity.END}
-   actions.addView(textAction("Edit"){editDialog(item)})
-   actions.addView(textAction("Delete"){confirmDelete(item)})
-   card.addView(actions);page.addView(card);page.addView(space(9))
+   info.addView(label(item.name,14f,ink,true))
+   info.addView(label(item.target.ifBlank{"No target"}+"  •  "+item.frequency,10f,muted,false))
+   line.addView(info,LayoutParams(0,-2,1f))
+   val isCompleted=isDone(item.id,date)
+   line.addView(action(if(isCompleted)"✓ Done" else "◷ Pending",
+      if(isCompleted)Color.rgb(221,248,233) else Color.rgb(232,240,255),
+      if(isCompleted)green else blue){toggle(item.id);render()})
+   val more=TextView(host).apply{
+      text="⋮";textSize=25f;gravity=Gravity.CENTER;setTextColor(muted)
+      setPadding(dp(7),0,dp(2),0);contentDescription="More activity options"
+   }
+   line.addView(more,LayoutParams(dp(38),dp(44)))
+   more.setOnClickListener{val menu=PopupMenu(host,more)
+      menu.menu.add("Edit Activity").setOnMenuItemClickListener{editDialog(item);true}
+      menu.menu.add("Delete Activity").setOnMenuItemClickListener{confirmDelete(item);true}
+      menu.show()
+   }
+   itemCard.addView(line);page.addView(itemCard);page.addView(space(9))
   }
   if(visible.isEmpty()){val empty=card();empty.gravity=Gravity.CENTER;empty.addView(label("Your habit list is ready",17f,ink,true));empty.addView(label("Add an activity to start tracking your routine.",11f,muted,false));page.addView(empty)}
   val insight=card();insight.addView(label("Daily snapshot",15f,ink,true));insight.addView(label("${items.size} total     $completed done     $pct% success",12f,purple,true));page.addView(space(8));page.addView(insight)
@@ -84,11 +99,67 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun metric(c:LinearLayout,k:String,v:String,color:Int){val r=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(label(k,12f,muted,false),LayoutParams(0,-2,1f));r.addView(label(v,13f,color,true));c.addView(r)}
  private fun editDialog(old:HabitRow?){
-  val form=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(20),dp(5),dp(20),0)}
-  fun field(h:String,v:String)=EditText(host).apply{hint=h;setText(v);textSize=14f}
-  val name=field("Activity name",old?.name?:"");val category=field("Category",old?.category?:"Personal");val target=field("Target / goal",old?.target?:"");val frequency=field("Frequency (Daily / Weekly)",old?.frequency?:"Daily")
-  listOf(name,category,target,frequency).forEach{form.addView(it)}
-  AlertDialog.Builder(host).setTitle(if(old==null)"Add activity" else "Edit activity").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->if(name.text.isNotBlank()){val value=HabitRow(old?.id?:System.currentTimeMillis(),name.text.toString(),category.text.toString().ifBlank{"Personal"},target.text.toString(),frequency.text.toString().ifBlank{"Daily"});val all=load().toMutableList();val i=all.indexOfFirst{it.id==value.id};if(i<0)all.add(value)else all[i]=value;save(all);render()}}.show()
+  val form=LinearLayout(host).apply{
+   orientation=VERTICAL
+   setPadding(dp(20),dp(10),dp(20),dp(4))
+  }
+  val emblem=FrameLayout(host).apply{
+   background=shape(Color.rgb(221,247,245),50)
+   addView(categoryIcon(old?.category?: "Fitness").apply{
+    setPadding(dp(18),dp(18),dp(18),dp(18))
+   },FrameLayout.LayoutParams(dp(82),dp(82),Gravity.CENTER))
+  }
+  form.addView(emblem,LayoutParams(dp(86),dp(86)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
+  fun field(hintText:String,value:String)=EditText(host).apply{
+   hint=hintText;setText(value);textSize=14f
+   setSingleLine(true)
+   setPadding(dp(13),dp(11),dp(13),dp(11))
+   background=shape(Color.rgb(247,247,253),14)
+  }
+  fun fieldLabel(text:String){form.addView(label(text,12f,ink,true));}
+  fieldLabel("Activity Name *")
+  val name=field("e.g. Morning Exercise",old?.name?:"")
+  form.addView(name,LayoutParams(-1,dp(50)).apply{bottomMargin=dp(10)})
+  fieldLabel("Category")
+  val categories=listOf("Fitness","Health","Personal","Study","Work","Finance","Other")
+  val category=Spinner(host).apply{
+   adapter=ArrayAdapter(host,android.R.layout.simple_spinner_dropdown_item,categories)
+   setSelection((categories.indexOf(old?.category?: "Fitness")).coerceAtLeast(0))
+   background=shape(Color.rgb(247,247,253),14)
+  }
+  form.addView(category,LayoutParams(-1,dp(48)).apply{bottomMargin=dp(10)})
+  fieldLabel("Target / Goal")
+  val target=field("e.g. 30 min",old?.target?:"")
+  form.addView(target,LayoutParams(-1,dp(50)).apply{bottomMargin=dp(10)})
+  fieldLabel("Frequency")
+  val frequencies=listOf("Daily","Weekly","Custom")
+  val frequency=Spinner(host).apply{
+   adapter=ArrayAdapter(host,android.R.layout.simple_spinner_dropdown_item,frequencies)
+   setSelection((frequencies.indexOf(old?.frequency?: "Daily")).coerceAtLeast(0))
+   background=shape(Color.rgb(247,247,253),14)
+  }
+  form.addView(frequency,LayoutParams(-1,dp(48)))
+  val dialog=AlertDialog.Builder(host).create()
+  val content=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(4),dp(6),dp(4),dp(4))}
+  content.addView(label(if(old==null)"Add Activity" else "Edit Activity",21f,ink,true))
+  content.addView(label("Set up your activity details",11f,muted,false))
+  content.addView(space(8));content.addView(form)
+  val buttons=LinearLayout(host).apply{gravity=Gravity.CENTER;orientation=HORIZONTAL}
+  buttons.addView(action("Cancel",Color.rgb(247,247,253),purple){dialog.dismiss()},
+    LayoutParams(0,dp(48),1f).apply{rightMargin=dp(6)})
+  buttons.addView(action("Save",purple,white){
+   if(name.text.isNotBlank()){
+    val value=HabitRow(old?.id?:System.currentTimeMillis(),name.text.toString(),
+     category.selectedItem.toString(),target.text.toString(),frequency.selectedItem.toString())
+    val all=load().toMutableList();val i=all.indexOfFirst{it.id==value.id}
+    if(i<0)all.add(value)else all[i]=value
+    save(all);dialog.dismiss();render()
+   }else{name.error="Enter activity name"}
+  },LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
+  content.addView(space(12));content.addView(buttons)
+  dialog.setView(content);dialog.show()
+  dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+  dialog.window?.setLayout((host.resources.displayMetrics.widthPixels*0.90f).toInt(),-2)
  }
  private fun confirmDelete(item:HabitRow){AlertDialog.Builder(host).setTitle("Delete activity?").setMessage("Remove ${item.name} and its completion history?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->save(load().filterNot{it.id==item.id});done.removeAll{it.startsWith("${item.id}|")};persistDone();render()}.show()}
  private fun filterDialog(){val opts=arrayOf("All","Completed","Pending");AlertDialog.Builder(host).setTitle("Filter activities").setItems(opts){_,i->filter=opts[i];render()}.show()}
@@ -120,6 +191,26 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
  private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,16);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
+ private fun categoryIcon(category:String):View{
+  val (res,bgColor,tint)=when(category){
+   "Fitness"->Triple(android.R.drawable.ic_menu_directions,Color.rgb(221,249,236),green)
+   "Health"->Triple(android.R.drawable.ic_menu_info_details,Color.rgb(228,244,255),blue)
+   "Personal"->Triple(android.R.drawable.ic_menu_myplaces,Color.rgb(255,230,235),Color.rgb(230,79,105))
+   "Study"->Triple(android.R.drawable.ic_menu_edit,Color.rgb(232,227,255),purple)
+   "Work"->Triple(android.R.drawable.ic_menu_manage,Color.rgb(255,239,216),Color.rgb(240,139,55))
+   "Finance"->Triple(android.R.drawable.ic_menu_save,Color.rgb(255,239,216),Color.rgb(190,130,35))
+   else->Triple(android.R.drawable.ic_menu_view,Color.rgb(239,236,255),purple)
+  }
+  return FrameLayout(host).apply{
+   background=shape(bgColor,50)
+   val image=ImageView(host).apply{
+    setImageResource(res)
+    imageTintList=ColorStateList.valueOf(tint)
+    scaleType=ImageView.ScaleType.FIT_CENTER
+   }
+   addView(image,FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER))
+  }
+ }
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
  private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=maxOf(s,12f);setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
  private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(17),dp(16),dp(17),dp(15));background=GradientDrawable().apply{setColor(white);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=dp(3).toFloat()}
