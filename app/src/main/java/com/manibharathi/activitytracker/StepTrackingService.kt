@@ -59,7 +59,11 @@ class StepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (!TrackerPrefs.inWindow(this)) return
+        if (!TrackerPrefs.inWindow(this)) {
+            TrackerPrefs.setSensorStatus(this, "Tracking is OFF outside the selected schedule")
+            stopSelf()
+            return
+        }
         if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
             TrackerPrefs.addSteps(this, 1)
             TrackerPrefs.setSensorStatus(this, "Step sensor is active")
