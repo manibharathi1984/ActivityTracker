@@ -28,7 +28,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  init{orientation=VERTICAL;setBackgroundColor(Color.rgb(247,247,253));done.addAll(prefs.getStringSet("done",emptySet())?:emptySet());render()}
  private fun render(){
   removeAllViews()
-  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(24))}
+  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(0,dp(17),0,dp(24))}
   scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
   if(report)reportPage()else homePage()
  }
@@ -119,9 +119,9 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   page.addView(top);page.addView(label(subtitle,12f,muted,false));page.addView(space(13))
  }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
- private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,15);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
- private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=11f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
- private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=s;setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
+ private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,15);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
+ private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
+ private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=maxOf(s,12f);setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
  private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(15),dp(14),dp(15),dp(13));background=shape(white,20);elevation=dp(2).toFloat()}
  private fun shape(color:Int,r:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
  private fun gradient()=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(purple,blue)).apply{cornerRadius=dp(23).toFloat()}
