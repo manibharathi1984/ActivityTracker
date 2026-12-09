@@ -237,10 +237,23 @@ class MainActivity : Activity() {
         }
     }
     private fun section(a:String,b:String)=row().apply{addView(txt(a,17f,ink,true),LinearLayout.LayoutParams(0,-2,1f))}
-    private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,19f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,18f,ink,true))}
+    private fun metric(i:String,l:String,v:String,h:String)=card().apply{
+        orientation=0
+        gravity=Gravity.CENTER_VERTICAL
+        setPadding(dp(12),dp(15),dp(10),dp(15))
+        val iconView=txt(i,32f,teal,true).apply{gravity=Gravity.CENTER}
+        addView(iconView,LinearLayout.LayoutParams(dp(54),dp(58)))
+        val details=LinearLayout(this@MainActivity).apply{
+            orientation=1
+            gravity=Gravity.CENTER_VERTICAL
+            addView(txt(l,11f,muted,true))
+            addView(txt(v,18f,ink,true))
+        }
+        addView(details,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)})
+    }
     private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
     private fun pill(s:String,selected:Boolean,click:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(if(selected)Color.WHITE else ink);background=shape(if(selected)teal else Color.WHITE,14);setOnClickListener{click()}}
-    private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{click()}};body.addView(b,lp())}
+    private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);stateListAnimator=null;elevation=0f;translationZ=0f;foreground=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);backgroundTintList=null;setOnClickListener{click()}};body.addView(b,lp())}
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=0f}
     private fun row()=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=max(size,12f);setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
