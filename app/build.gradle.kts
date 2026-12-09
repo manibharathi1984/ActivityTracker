@@ -20,3 +20,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // Same Material icon set used by the Activity reference repository.
+    implementation("androidx.compose.material:material-icons-extended:1.7.6")
+}
