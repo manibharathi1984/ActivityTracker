@@ -43,6 +43,8 @@ object TrackerPrefs {
     fun resetBaseline(c: Context) { p(c).edit().putFloat("last_total", -1f).apply() }
     fun lastTotal(c: Context) = p(c).getFloat("last_total", -1f)
     fun saveTotal(c: Context, v: Float) { p(c).edit().putFloat("last_total", v).apply() }
+    fun sensorStatus(c: Context) = p(c).getString("sensor_status", "Waiting for step sensor") ?: "Waiting for step sensor"
+    fun setSensorStatus(c: Context, value: String) { p(c).edit().putString("sensor_status", value).apply() }
     fun inWindow(c: Context, now: Calendar = Calendar.getInstance()): Boolean {
         if (!enabled(c)) return false
         val current = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
@@ -68,7 +70,14 @@ object ScheduleManager {
         val c = context.applicationContext
         val permissionMissing = Build.VERSION.SDK_INT >= 29 &&
             c.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
-        if (!TrackerPrefs.enabled(c) || !TrackerPrefs.inWindow(c) || permissionMissing) {
+        if (!TrackerPrefs.enabled(c)) {
+            TrackerPrefs.setSensorStatus(c, "Step tracking is turned off in Settings")
+            c.stopService(Intent(c, StepTrackingService::class.java))
+        } else if (!TrackerPrefs.inWindow(c)) {
+            TrackerPrefs.setSensorStatus(c, "Outside the selected tracking hours")
+            c.stopService(Intent(c, StepTrackingService::class.java))
+        } else if (permissionMissing) {
+            TrackerPrefs.setSensorStatus(c, "Allow Activity recognition permission")
             c.stopService(Intent(c, StepTrackingService::class.java))
         } else {
             if (resetIfStarting) TrackerPrefs.resetBaseline(c)
