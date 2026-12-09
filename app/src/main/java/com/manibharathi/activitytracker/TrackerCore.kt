@@ -35,7 +35,7 @@ object TrackerPrefs {
         val prefs = p(c)
         val day = today()
         val old = if (prefs.getString("day", "") == day) prefs.getInt("steps", 0) else 0
-        prefs.edit().putString("day", day).putInt("steps", old + amount).apply()
+        prefs.edit().putString("day", day).putInt("steps", old + amount).putInt("history_" + day, old + amount).apply()
     }
     fun history(c: Context, offset: Int): Int { val cal=Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR,-offset) }; val key=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(cal.time); return p(c).getInt("history_"+key,0) }
     fun resetBaseline(c: Context) { p(c).edit().putFloat("last_total", -1f).apply() }
