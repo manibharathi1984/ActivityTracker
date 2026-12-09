@@ -17,8 +17,8 @@ import java.util.*
 import kotlin.math.max
 
 class MainActivity : Activity() {
-    private val bg=Color.rgb(244,247,250); private val ink=Color.rgb(23,35,52)
-    private val teal=Color.rgb(0,145,128); private val muted=Color.rgb(112,126,143)
+    private val bg=Color.rgb(247,247,253); private val ink=Color.rgb(27,27,61)
+    private val teal=Color.rgb(103,75,235); private val muted=Color.rgb(119,122,151)
     private lateinit var body:LinearLayout
     private var tab="Walking"; private var tapPage="Single Tap"
     private val taps by lazy { getSharedPreferences("tap_activity",0) }
@@ -32,19 +32,21 @@ class MainActivity : Activity() {
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(7),dp(8),dp(7),dp(9));elevation=dp(8).toFloat()}
-        listOf("Walking" to "◉","TAP" to "＋","My Habits" to "▤","Reports" to "▥","Settings" to "⚙").forEach{(name,ico)->
-            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(2),dp(5),dp(2),dp(5));addView(txt(ico,19f,if(tab==name)teal else muted,true));addView(txt(name,9f,if(tab==name)teal else muted,true));setOnClickListener{if(name=="My Habits"){startActivity(Intent(this@MainActivity,MyHabitsActivity::class.java))}else{tab=name;draw()}}}
-            nav.addView(item,LinearLayout.LayoutParams(0,dp(52),1f))
+        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(9),dp(8),dp(9),dp(9));elevation=dp(12).toFloat()}
+        nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
+        listOf("Walking" to "◉","TAP" to "＋","Habits" to "▤","Reports" to "▥","Settings" to "⚙").forEach{(name,ico)->
+            val selected=tab==name
+            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(2),dp(6),dp(2),dp(6));background=if(selected)shape(Color.rgb(239,235,255),16)else shape(Color.TRANSPARENT,16);addView(txt(ico,19f,if(selected)teal else muted,true));addView(txt(name,9f,if(selected)teal else muted,true));setOnClickListener{tab=name;draw()}}
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(2);rightMargin=dp(2)})
         }
         root.addView(nav);setContentView(root)
-        when(tab){"Walking"->walking(); "TAP"->tapHome(); "Reports"->reports(); else->settings()}
+        when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun walking(){
         header("Walking","Your daily movement, clearly measured.")
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
-        val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(8,39,63),Color.rgb(0,119,108))).apply{cornerRadius=dp(25).toFloat()}}
-        hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(198,224,227),true))
+        val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(103,75,235),Color.rgb(37,133,235))).apply{cornerRadius=dp(25).toFloat()}}
+        hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
         hero.addView(txt(String.format(Locale.getDefault(),"%,d",steps),48f,Color.WHITE,true))
         hero.addView(txt("Steps recorded today",13f,Color.WHITE,false))
         body.addView(hero,lp().apply{topMargin=dp(18);bottomMargin=dp(18)})
@@ -99,7 +101,7 @@ class MainActivity : Activity() {
         val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM}
         values.forEachIndexed{i,v->val q=LinearLayout(this).apply{orientation=1;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
             q.addView(txt(if(v>=1000)String.format(Locale.getDefault(),"%.1fk",v/1000f)else if(v>0)v.toString()else "–",9f,muted,false))
-            q.addView(View(this).apply{background=shape(if(i==6)teal else Color.rgb(205,224,229),8)},LinearLayout.LayoutParams(dp(22),(dp(82)*v/peak).coerceAtLeast(dp(5))).apply{topMargin=dp(7);bottomMargin=dp(7)})
+            q.addView(View(this).apply{background=shape(if(i==6)teal else Color.rgb(215,208,249),8)},LinearLayout.LayoutParams(dp(22),(dp(82)*v/peak).coerceAtLeast(dp(5))).apply{topMargin=dp(7);bottomMargin=dp(7)})
             val d=Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,i-6)}
             q.addView(txt(SimpleDateFormat("EE",Locale.getDefault()).format(d.time).take(1),10f,muted,true))
             bars.addView(q,LinearLayout.LayoutParams(0,-2,1f))
