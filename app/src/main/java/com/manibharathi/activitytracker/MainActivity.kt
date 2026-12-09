@@ -76,27 +76,35 @@ class MainActivity : Activity() {
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun navIcon(name:String):Int=when(name){
-        "Walking"->android.R.drawable.ic_menu_mylocation
-        "TAP"->android.R.drawable.ic_menu_add
-        "Habits"->android.R.drawable.ic_menu_agenda
+        "Walking"->android.R.drawable.ic_menu_compass
+        "TAP"->android.R.drawable.ic_menu_edit
+        "Habits"->android.R.drawable.ic_menu_my_calendar
         else->android.R.drawable.ic_menu_preferences
     }
     private fun walking(){
-        header("Walking","Your daily movement, clearly measured.","▥",true){tab="Reports";draw()}
-        val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
+        header("Walking","", "report",true){tab="Reports";draw()}
+        val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04;val goal=TrackerPrefs.goal(this).coerceAtLeast(1);val pct=(steps*100/goal).coerceAtMost(100);val remaining=(goal-steps).coerceAtLeast(0)
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
         hero.addView(txt(String.format(Locale.getDefault(),"%,d",steps),48f,Color.WHITE,true))
+        hero.addView(txt("$pct% of daily goal",13f,Color.WHITE,true))
+        val goalBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)}
+        hero.addView(goalBar,LinearLayout.LayoutParams(-1,dp(7)).apply{topMargin=dp(10)})
         hero.addView(txt("Steps recorded today",13f,Color.WHITE,false))
         body.addView(hero,lp().apply{topMargin=dp(18);bottomMargin=dp(18)})
-        body.addView(section("Daily summary","TODAY"))
+        body.addView(section("Daily summary",""))
         val metrics=row()
         metrics.addView(metric("↗","DISTANCE",String.format(Locale.getDefault(),"%.2f km",distance),"Estimated"),LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(6)})
-        metrics.addView(metric("✦","CALORIES",String.format(Locale.getDefault(),"%.0f kcal",calories),"Estimated"),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
-        body.addView(metrics);body.addView(space(18))
-        body.addView(section("Last 7 days","WEEKLY STEPS"));body.addView(chart())
+        metrics.addView(metric("✦","CALORIES",String.format(Locale.getDefault(),"%.0f kcal",calories),""),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
+        body.addView(metrics);body.addView(space(8))
+        val extra=row()
+        extra.addView(metric("◎","GOAL LEFT",String.format(Locale.getDefault(),"%,d",remaining),""),LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(6)})
+        extra.addView(metric("◷","ACTIVE TIME",String.format(Locale.getDefault(),"~%d min",steps/100),""),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
+        body.addView(extra)
+        body.addView(space(18))
+        body.addView(section("Last 7 days",""));body.addView(chart())
         body.addView(space(12))
-        body.addView(txt("Distance and calories are estimates based on your step count (0.75 m per step and 0.04 kcal per step). Actual values vary by stride and body weight.",11f,muted,false))
+        
     }
     private fun tapHome(){
         header("TAP","A simple counter for every tap.")
@@ -125,27 +133,27 @@ class MainActivity : Activity() {
         c.addView(b,LinearLayout.LayoutParams(-1,dp(56)).apply{topMargin=dp(18)});return c
     }
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}
-    private fun reports(){header("Walking report","Your last 7 days of walking.","‹"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps")) }
+    private fun reports(){header("Walking report","", "back"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps")) }
     private fun settings(){
         header("Settings","Choose when your phone counts your steps.")
-        val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));c.addView(txt("Your phone continues counting steps in the background only during this time window.",12f,muted,false))
+        val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));
         c.addView(setting("Start time",TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this))){pick(true)})
         c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)})
         c.addView(setting("Tracking enabled",if(TrackerPrefs.enabled(this))"On" else "Off"){TrackerPrefs.setEnabled(this,!TrackerPrefs.enabled(this));ScheduleManager.apply(this,true);draw()})
         body.addView(c);body.addView(space(12))
-        val refreshCard=card();refreshCard.addView(txt("AUTO REFRESH",10f,teal,true));refreshCard.addView(txt("Walking step display",17f,ink,true));refreshCard.addView(txt("Refresh the displayed step total automatically while the app is open.",12f,muted,false))
+        val refreshCard=card();refreshCard.addView(txt("AUTO REFRESH",10f,teal,true));refreshCard.addView(txt("Walking step display",17f,ink,true));
         val refreshRow=row();refreshRow.addView(txt("Refresh interval",13f,ink,true),LinearLayout.LayoutParams(0,dp(44),1f))
         val seconds=TextView(this).apply{text=TrackerPrefs.autoRefreshSeconds(this@MainActivity).toString()+" sec";textSize=14f;setTextColor(teal);gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)}
         val minus=Button(this).apply{text="−";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)-5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
         val plus=Button(this).apply{text="+";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)+5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
         refreshRow.addView(minus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(5)});refreshRow.addView(seconds,LinearLayout.LayoutParams(dp(65),dp(42)));refreshRow.addView(plus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{leftMargin=dp(5)});refreshCard.addView(refreshRow);refreshCard.addView(txt("Choose from 5 to 300 seconds. Default: 10 seconds.",10f,muted,false));body.addView(refreshCard);body.addView(space(12))
-        body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(txt("Distance: 0.75 metres per step. Calories: approximately 0.04 kcal per step. These are general estimates, not medical measurements.",12f,muted,false))})
+        
     }
     private fun chart():View{
-        val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM}
+        val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM;setPadding(0,dp(8),0,dp(4))}
         values.forEachIndexed{i,v->val q=LinearLayout(this).apply{orientation=1;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
             q.addView(txt(if(v>=1000)String.format(Locale.getDefault(),"%.1fk",v/1000f)else if(v>0)v.toString()else "–",9f,muted,false))
-            q.addView(View(this).apply{background=shape(if(i==6)teal else Color.rgb(215,208,249),8)},LinearLayout.LayoutParams(dp(22),(dp(82)*v/peak).coerceAtLeast(dp(5))).apply{topMargin=dp(7);bottomMargin=dp(7)})
+            q.addView(View(this).apply{background=shape(if(i==6)teal else Color.rgb(215,208,249),8)},LinearLayout.LayoutParams(dp(27),(dp(96)*v/peak).coerceAtLeast(dp(7))).apply{topMargin=dp(7);bottomMargin=dp(7)})
             val d=Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,i-6)}
             q.addView(txt(SimpleDateFormat("EE",Locale.getDefault()).format(d.time).take(1),10f,muted,true))
             bars.addView(q,LinearLayout.LayoutParams(0,-2,1f))
@@ -154,17 +162,23 @@ class MainActivity : Activity() {
     private fun pick(start:Boolean){val v=if(start)TrackerPrefs.startMinute(this)else TrackerPrefs.endMinute(this);TimePickerDialog(this,{_,h,m->if(start)TrackerPrefs.setStart(this,h*60+m)else TrackerPrefs.setEnd(this,h*60+m);ScheduleManager.apply(this,true);draw()},v/60,v%60,false).show()}
     private fun header(title:String,sub:String,action:String?=null,refresh:Boolean=false,onAction:(()->Unit)?=null){
         val top=row()
-        top.addView(txt("ACTIVITY TRACKER",10f,teal,true),LinearLayout.LayoutParams(0,-2,1f))
+        top.addView(View(this),LinearLayout.LayoutParams(0,dp(1),1f))
         if(refresh){val r=TextView(this).apply{text="↻";textSize=23f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}};top.addView(r,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(7)})}
         if(action!=null&&onAction!=null){
-            val b=TextView(this).apply{text=action;textSize=22f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{onAction()}}
+            val b=ImageView(this).apply{
+                setImageResource(when(action){"report"->android.R.drawable.ic_menu_report_image;"back"->android.R.drawable.ic_media_previous;else->android.R.drawable.ic_menu_info_details})
+                imageTintList=android.content.res.ColorStateList.valueOf(teal)
+                scaleType=ImageView.ScaleType.CENTER
+                background=shape(Color.WHITE,14)
+                setOnClickListener{onAction()}
+            }
             top.addView(b,LinearLayout.LayoutParams(dp(44),dp(42)))
         }
-        body.addView(top);body.addView(txt(title,29f,ink,true));body.addView(txt(sub,13f,muted,false))
+        body.addView(top);body.addView(txt(title,29f,ink,true))
     }
-    private fun section(a:String,b:String)=row().apply{addView(txt(a,17f,ink,true),LinearLayout.LayoutParams(0,-2,1f));addView(txt(b,9f,muted,true))}
-    private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,19f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,18f,ink,true));addView(txt(h,10f,muted,false))}
-    private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true));addView(txt(b,11f,muted,false))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
+    private fun section(a:String,b:String)=row().apply{addView(txt(a,17f,ink,true),LinearLayout.LayoutParams(0,-2,1f))}
+    private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,19f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,18f,ink,true))}
+    private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
     private fun pill(s:String,selected:Boolean,click:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(if(selected)Color.WHITE else ink);background=shape(if(selected)teal else Color.WHITE,14);setOnClickListener{click()}}
     private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{click()}};body.addView(b,lp())}
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=dp(3).toFloat()}
