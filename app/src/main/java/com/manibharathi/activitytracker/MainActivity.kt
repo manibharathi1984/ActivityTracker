@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
-        when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
+        when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); else->settings()}
     }
     private fun navIcon(name:String):Int=when(name){
         "Walking"->android.R.drawable.ic_menu_compass
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         else->android.R.drawable.ic_menu_preferences
     }
     private fun walking(){
-        header("Walking","", "report",true){tab="Reports";draw()}
+        header("Walking","", null,true)
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04;val goal=TrackerPrefs.goal(this).coerceAtLeast(1);val pct=(steps*100/goal).coerceAtMost(100);val remaining=(goal-steps).coerceAtLeast(0)
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
@@ -133,7 +133,6 @@ class MainActivity : Activity() {
         c.addView(b,LinearLayout.LayoutParams(-1,dp(56)).apply{topMargin=dp(18)});return c
     }
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}
-    private fun reports(){header("Walking report","", "back"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps")) }
     private fun settings(){
         header("Settings","Choose when your phone counts your steps.")
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));
@@ -163,7 +162,7 @@ class MainActivity : Activity() {
     private fun header(title:String,sub:String,action:String?=null,refresh:Boolean=false,onAction:(()->Unit)?=null){
         val top=row()
         top.addView(View(this),LinearLayout.LayoutParams(0,dp(1),1f))
-        if(refresh){val r=TextView(this).apply{text="↻";textSize=23f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}};top.addView(r,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(7)})}
+        if(refresh){val r=ImageView(this).apply{setImageResource(android.R.drawable.ic_popup_sync);imageTintList=android.content.res.ColorStateList.valueOf(teal);scaleType=ImageView.ScaleType.CENTER;background=shape(Color.WHITE,14);setPadding(0,0,0,0);setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}};top.addView(r,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(7)})}
         if(action!=null&&onAction!=null){
             val b=ImageView(this).apply{
                 setImageResource(when(action){"report"->android.R.drawable.ic_menu_report_image;"back"->android.R.drawable.ic_media_previous;else->android.R.drawable.ic_menu_info_details})
@@ -181,7 +180,7 @@ class MainActivity : Activity() {
     private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
     private fun pill(s:String,selected:Boolean,click:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(if(selected)Color.WHITE else ink);background=shape(if(selected)teal else Color.WHITE,14);setOnClickListener{click()}}
     private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{click()}};body.addView(b,lp())}
-    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=dp(3).toFloat()}
+    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=0f}
     private fun row()=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=max(size,12f);setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
     private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
