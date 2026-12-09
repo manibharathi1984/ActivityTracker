@@ -72,14 +72,14 @@ class MainActivity : Activity() {
             }
             nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
-        root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
+        root.addView(nav);setContentView(root);clearShadows(root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); else->settings()}
     }
     private fun navIcon(name:String):Int=when(name){
-        "Walking"->android.R.drawable.ic_menu_compass
-        "TAP"->android.R.drawable.ic_menu_edit
-        "Habits"->android.R.drawable.ic_menu_my_calendar
-        else->android.R.drawable.ic_menu_preferences
+        "Walking"->R.drawable.ic_walk
+        "TAP"->R.drawable.ic_touch
+        "Habits"->R.drawable.ic_habits
+        else->R.drawable.ic_settings
     }
     private fun walking(){
         header("Walking","", null,true)
@@ -135,6 +135,10 @@ class MainActivity : Activity() {
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}
     private fun settings(){
         header("Settings","Choose when your phone counts your steps.")
+        val goalCard=card()
+        goalCard.addView(txt("DAILY STEP GOAL",10f,teal,true))
+        goalCard.addView(setting("Step goal",String.format(Locale.getDefault(),"%,d steps",TrackerPrefs.goal(this))){editStepGoal()})
+        body.addView(goalCard);body.addView(space(12))
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));
         c.addView(setting("Start time",TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this))){pick(true)})
         c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)})
@@ -158,22 +162,47 @@ class MainActivity : Activity() {
             bars.addView(q,LinearLayout.LayoutParams(0,-2,1f))
         };c.addView(bars);return c
     }
+    private fun editStepGoal(){
+        val field=EditText(this).apply{
+            inputType=android.text.InputType.TYPE_CLASS_NUMBER
+            setText(TrackerPrefs.goal(this@MainActivity).toString())
+            hint="Enter daily step goal"
+        }
+        AlertDialog.Builder(this).setTitle("Daily step goal")
+            .setMessage("Set how many steps you want to complete each day.")
+            .setView(field).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save"){_,_->
+                val value=field.text.toString().toIntOrNull()
+                if(value!=null&&value>0){TrackerPrefs.setGoal(this,value);draw()}
+                else Toast.makeText(this,"Enter a valid step goal",Toast.LENGTH_SHORT).show()
+            }.show()
+    }
     private fun pick(start:Boolean){val v=if(start)TrackerPrefs.startMinute(this)else TrackerPrefs.endMinute(this);TimePickerDialog(this,{_,h,m->if(start)TrackerPrefs.setStart(this,h*60+m)else TrackerPrefs.setEnd(this,h*60+m);ScheduleManager.apply(this,true);draw()},v/60,v%60,false).show()}
     private fun header(title:String,sub:String,action:String?=null,refresh:Boolean=false,onAction:(()->Unit)?=null){
         val top=row()
-        top.addView(View(this),LinearLayout.LayoutParams(0,dp(1),1f))
-        if(refresh){val r=ImageView(this).apply{setImageResource(android.R.drawable.ic_popup_sync);imageTintList=android.content.res.ColorStateList.valueOf(teal);scaleType=ImageView.ScaleType.CENTER;background=shape(Color.WHITE,14);setPadding(0,0,0,0);setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}};top.addView(r,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(7)})}
-        if(action!=null&&onAction!=null){
-            val b=ImageView(this).apply{
-                setImageResource(when(action){"report"->android.R.drawable.ic_menu_report_image;"back"->android.R.drawable.ic_media_previous;else->android.R.drawable.ic_menu_info_details})
+        if(refresh){
+            top.addView(txt(title,29f,ink,true),LinearLayout.LayoutParams(0,-2,1f))
+            val r=ImageView(this).apply{
+                setImageResource(R.drawable.ic_refresh)
                 imageTintList=android.content.res.ColorStateList.valueOf(teal)
                 scaleType=ImageView.ScaleType.CENTER
-                background=shape(Color.WHITE,14)
-                setOnClickListener{onAction()}
+                background=shape(Color.TRANSPARENT,12)
+                contentDescription="Refresh steps"
+                setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}
             }
-            top.addView(b,LinearLayout.LayoutParams(dp(44),dp(42)))
+            top.addView(r,LinearLayout.LayoutParams(dp(34),dp(34)))
+            body.addView(top)
+        }else{
+            body.addView(txt(title,29f,ink,true))
         }
-        body.addView(top);body.addView(txt(title,29f,ink,true))
+    }
+    private fun clearShadows(view:View){
+        view.elevation=0f
+        view.translationZ=0f
+        if(view is Button) view.stateListAnimator=null
+        if(view is android.view.ViewGroup){
+            for(i in 0 until view.childCount) clearShadows(view.getChildAt(i))
+        }
     }
     private fun section(a:String,b:String)=row().apply{addView(txt(a,17f,ink,true),LinearLayout.LayoutParams(0,-2,1f))}
     private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,19f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,18f,ink,true))}
