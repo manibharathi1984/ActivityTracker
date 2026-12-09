@@ -32,25 +32,25 @@ class MainActivity : Activity() {
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(9),dp(8),dp(9),dp(9));elevation=dp(12).toFloat()}
+        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(12),dp(10),dp(12),dp(10));elevation=dp(12).toFloat()}
         nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
-        listOf("Walking" to "⌂","TAP" to "＋","Habits" to "▤","Settings" to "⚙").forEach{(name,ico)->
+        listOf("Walking" to "◉","TAP" to "＋","Habits" to "▤","Settings" to "⚙").forEach{(name,ico)->
             val selected=tab==name
             val item=LinearLayout(this).apply{
                 orientation=1;gravity=Gravity.CENTER
-                setPadding(dp(3),dp(5),dp(3),dp(5))
+                setPadding(dp(4),dp(7),dp(4),dp(7))
                 background=if(selected)shape(Color.rgb(239,235,255),15)else shape(Color.TRANSPARENT,15)
                 addView(txt(ico,20f,if(selected)teal else muted,true))
                 addView(txt(name,10f,if(selected)teal else muted,true))
                 setOnClickListener{tab=name;draw()}
             }
-            nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(66),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root)
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun walking(){
-        header("Walking","Your daily movement, clearly measured.","▤"){tab="Reports";draw()}
+        header("Walking","Your daily movement, clearly measured.","▥"){tab="Reports";draw()}
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(103,75,235),Color.rgb(37,133,235))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         c.addView(b,LinearLayout.LayoutParams(-1,dp(56)).apply{topMargin=dp(18)});return c
     }
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}
-    private fun reports(){header("Step reports","A simple view of your walking history.","‹"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps"));body.addView(space(8));body.addView(txt("Daily step totals are collected from your phone's built-in step-counter sensor during your scheduled tracking hours.",12f,muted,false))}
+    private fun reports(){header("Walking report","Your last 7 days of walking.","‹"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps")) }
     private fun settings(){
         header("Settings","Choose when your phone counts your steps.")
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));c.addView(txt("Your phone continues counting steps in the background only during this time window.",12f,muted,false))
@@ -101,8 +101,7 @@ class MainActivity : Activity() {
         c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)})
         c.addView(setting("Tracking enabled",if(TrackerPrefs.enabled(this))"On" else "Off"){TrackerPrefs.setEnabled(this,!TrackerPrefs.enabled(this));ScheduleManager.apply(this,true);draw()})
         body.addView(c);body.addView(space(12))
-        body.addView(card().apply{addView(txt("PHONE SENSOR",10f,teal,true));addView(txt("No smartwatch required",16f,ink,true));addView(txt("Uses the built-in STEP_COUNTER sensor. Keep Activity Tracker allowed to run in the background. Android battery restrictions or force-stop can interrupt tracking.",12f,muted,false))})
-        body.addView(space(12));body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(txt("Distance: 0.75 metres per step. Calories: approximately 0.04 kcal per step. These are general estimates, not medical measurements.",12f,muted,false))})
+body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(txt("Distance: 0.75 metres per step. Calories: approximately 0.04 kcal per step. These are general estimates, not medical measurements.",12f,muted,false))})
     }
     private fun chart():View{
         val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM}
