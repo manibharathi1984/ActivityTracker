@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -22,9 +24,12 @@ class MainActivity : Activity() {
     private lateinit var body:LinearLayout
     private var tab="Walking"; private var tapPage="Single Tap"
     private val taps by lazy { getSharedPreferences("tap_activity",0) }
+    private val refreshHandler=Handler(Looper.getMainLooper())
+    private val autoRefreshTask=object:Runnable{override fun run(){if(tab=="Walking")draw();refreshHandler.postDelayed(this,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L)}}
 
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=Color.WHITE;if(Build.VERSION.SDK_INT>=23)window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;ask();ScheduleManager.apply(this);draw()}
-    override fun onResume(){super.onResume();ScheduleManager.apply(this);if(::body.isInitialized)draw()}
+    override fun onResume(){super.onResume();ScheduleManager.apply(this);if(::body.isInitialized)draw();refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this)*1000L)}
+    override fun onPause(){refreshHandler.removeCallbacks(autoRefreshTask);super.onPause()}
     private fun ask(){val a=mutableListOf<String>();if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.ACTIVITY_RECOGNITION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.POST_NOTIFICATIONS);if(a.isNotEmpty())requestPermissions(a.toTypedArray(),7)}
     override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==7){ScheduleManager.apply(this);draw()}}
 
@@ -50,7 +55,7 @@ class MainActivity : Activity() {
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun walking(){
-        header("Walking","Your daily movement, clearly measured.","▥"){tab="Reports";draw()}
+        header("Walking","Your daily movement, clearly measured.","▥",true){tab="Reports";draw()}
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(103,75,235),Color.rgb(37,133,235))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
@@ -101,7 +106,13 @@ class MainActivity : Activity() {
         c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)})
         c.addView(setting("Tracking enabled",if(TrackerPrefs.enabled(this))"On" else "Off"){TrackerPrefs.setEnabled(this,!TrackerPrefs.enabled(this));ScheduleManager.apply(this,true);draw()})
         body.addView(c);body.addView(space(12))
-body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(txt("Distance: 0.75 metres per step. Calories: approximately 0.04 kcal per step. These are general estimates, not medical measurements.",12f,muted,false))})
+        val refreshCard=card();refreshCard.addView(txt("AUTO REFRESH",10f,teal,true));refreshCard.addView(txt("Walking step display",17f,ink,true));refreshCard.addView(txt("Refresh the displayed step total automatically while the app is open.",12f,muted,false))
+        val refreshRow=row();refreshRow.addView(txt("Refresh interval",13f,ink,true),LinearLayout.LayoutParams(0,dp(44),1f))
+        val seconds=TextView(this).apply{text=TrackerPrefs.autoRefreshSeconds(this@MainActivity).toString()+" sec";textSize=14f;setTextColor(teal);gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)}
+        val minus=Button(this).apply{text="−";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)-5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
+        val plus=Button(this).apply{text="+";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)+5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
+        refreshRow.addView(minus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(5)});refreshRow.addView(seconds,LinearLayout.LayoutParams(dp(65),dp(42)));refreshRow.addView(plus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{leftMargin=dp(5)});refreshCard.addView(refreshRow);refreshCard.addView(txt("Choose from 5 to 300 seconds. Default: 10 seconds.",10f,muted,false));body.addView(refreshCard);body.addView(space(12))
+        body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(txt("Distance: 0.75 metres per step. Calories: approximately 0.04 kcal per step. These are general estimates, not medical measurements.",12f,muted,false))})
     }
     private fun chart():View{
         val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM}
@@ -114,9 +125,10 @@ body.addView(card().apply{addView(txt("ABOUT ESTIMATES",10f,teal,true));addView(
         };c.addView(bars);return c
     }
     private fun pick(start:Boolean){val v=if(start)TrackerPrefs.startMinute(this)else TrackerPrefs.endMinute(this);TimePickerDialog(this,{_,h,m->if(start)TrackerPrefs.setStart(this,h*60+m)else TrackerPrefs.setEnd(this,h*60+m);ScheduleManager.apply(this,true);draw()},v/60,v%60,false).show()}
-    private fun header(title:String,sub:String,action:String?=null,onAction:(()->Unit)?=null){
+    private fun header(title:String,sub:String,action:String?=null,refresh:Boolean=false,onAction:(()->Unit)?=null){
         val top=row()
         top.addView(txt("ACTIVITY TRACKER",10f,teal,true),LinearLayout.LayoutParams(0,-2,1f))
+        if(refresh){val r=TextView(this).apply{text="↻";textSize=23f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}};top.addView(r,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(7)})}
         if(action!=null&&onAction!=null){
             val b=TextView(this).apply{text=action;textSize=22f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{onAction()}}
             top.addView(b,LinearLayout.LayoutParams(dp(44),dp(42)))
