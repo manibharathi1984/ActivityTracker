@@ -21,14 +21,14 @@ private data class HabitRow(val id:Long,val name:String,val category:String,val 
 /** My Habits is rendered inside MainActivity; it never opens a second Activity or replaces the app navigation. */
 class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  private val prefs=host.getSharedPreferences("activity",Context.MODE_PRIVATE)
- private val ink=Color.rgb(27,27,61);private val purple=Color.rgb(103,75,235);private val blue=Color.rgb(37,133,235);private val muted=Color.rgb(119,122,151);private val green=Color.rgb(25,174,119);private val white=Color.WHITE
+ private val ink=Color.rgb(25,31,61);private val purple=Color.rgb(91,75,235);private val blue=Color.rgb(25,157,224);private val muted=Color.rgb(112,123,151);private val green=Color.rgb(24,174,119);private val white=Color.WHITE
  private var report=false;private var range=0;private var date=today();private var filter="All"
  private val done=mutableSetOf<String>()
  private lateinit var page:LinearLayout
  init{orientation=VERTICAL;setBackgroundColor(Color.rgb(247,247,253));done.addAll(prefs.getStringSet("done",emptySet())?:emptySet());render()}
  private fun render(){
   removeAllViews()
-  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(0,dp(17),0,dp(24))}
+  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(18),dp(20),dp(18),dp(26))}
   scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
   if(report)reportPage()else homePage()
  }
@@ -119,12 +119,12 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   page.addView(top);page.addView(label(subtitle,12f,muted,false));page.addView(space(13))
  }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
- private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,15);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
+ private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,16);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
  private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=maxOf(s,12f);setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
- private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(15),dp(14),dp(15),dp(13));background=shape(white,20);elevation=dp(2).toFloat()}
+ private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(17),dp(16),dp(17),dp(15));background=GradientDrawable().apply{setColor(white);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=dp(3).toFloat()}
  private fun shape(color:Int,r:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
- private fun gradient()=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(purple,blue)).apply{cornerRadius=dp(23).toFloat()}
+ private fun gradient()=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(23).toFloat()}
  private fun space(h:Int)=View(host).apply{layoutParams=LayoutParams(1,dp(h))}
  private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
  private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
