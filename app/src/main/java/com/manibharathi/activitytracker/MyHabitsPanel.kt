@@ -91,10 +91,8 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
   val summary=card()
-  summary.background=GradientDrawable().apply{
-   setColor(Color.rgb(88,76,239))
+  summary.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{
    cornerRadius=dp(22).toFloat()
-   
   }
   summary.addView(label(if(range==0)"Total performance" else "Weekly performance",16f,white,true))
   val p=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(purple)}
