@@ -33,7 +33,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   if(report)reportPage()else homePage()
  }
  private fun homePage(){
-  headingAction("My Habits","Plan your day. Build consistency.","▤"){report=true;render()}
+  headingAction("My Habits","Plan your day. Build consistency.","▥"){report=true;render()}
   val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
   val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(18));background=gradient()}
   hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
@@ -62,7 +62,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    card.addView(actions);page.addView(card);page.addView(space(9))
   }
   if(visible.isEmpty()){val empty=card();empty.gravity=Gravity.CENTER;empty.addView(label("Your habit list is ready",17f,ink,true));empty.addView(label("Add an activity to start tracking your routine.",11f,muted,false));page.addView(empty)}
-  val insight=card();insight.addView(label("Daily snapshot",15f,ink,true));insight.addView(label("${items.size} total     $completed done     $pct% success",12f,purple,true));insight.addView(space(7));insight.addView(action("Open report  →",Color.rgb(239,236,255),purple){report=true;render()});page.addView(space(8));page.addView(insight)
+  val insight=card();insight.addView(label("Daily snapshot",15f,ink,true));insight.addView(label("${items.size} total     $completed done     $pct% success",12f,purple,true));page.addView(space(8));page.addView(insight)
  }
  private fun reportPage(){
   headingAction("Habit report","Your consistency, measured simply.","‹"){report=false;render()}
