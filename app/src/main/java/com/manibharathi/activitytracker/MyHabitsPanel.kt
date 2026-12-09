@@ -92,13 +92,13 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
   val summary=card()
   summary.background=GradientDrawable().apply{
-   setColor(if(range==0)Color.rgb(244,241,255) else Color.rgb(239,246,255))
+   setColor(Color.rgb(88,76,239))
    cornerRadius=dp(22).toFloat()
-   setStroke(dp(1),if(range==0)Color.rgb(220,213,255) else Color.rgb(211,229,250))
+   
   }
-  summary.addView(label(if(range==0)"Total performance" else "Weekly performance",16f,ink,true))
+  summary.addView(label(if(range==0)"Total performance" else "Weekly performance",16f,white,true))
   val p=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(purple)}
-  summary.addView(p,LayoutParams(-1,dp(9)));summary.addView(label("$pct%",34f,purple,true));summary.addView(label("$completed completed  •  $pending pending",11f,muted,false));summary.addView(label("${streak()} day activity streak",11f,blue,true));page.addView(summary)
+  summary.addView(p,LayoutParams(-1,dp(9)));summary.addView(label("$pct%",34f,white,true));summary.addView(label("$completed completed  •  $pending pending",11f,white,false));summary.addView(label("${streak()} day activity streak",11f,white,true));page.addView(summary)
   page.addView(space(12));val chart=card();chart.addView(label("Completion trend",15f,ink,true))
   val counts=dates.map{d->items.count{isDone(it.id,d)}};val peak=maxOf(1,items.size);val bars=LinearLayout(host).apply{gravity=Gravity.BOTTOM;setPadding(0,dp(8),0,dp(4))}
   counts.forEachIndexed{i,n->val col=LinearLayout(host).apply{orientation=VERTICAL;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
@@ -122,7 +122,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    emblemImage.setImageResource(res)
    emblemImage.imageTintList=ColorStateList.valueOf(tint)
   }
-  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(66),dp(66),Gravity.CENTER))
+  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(80),dp(80),Gravity.CENTER))
   updateCategoryEmblem(old?.category?: "Fitness")
   form.addView(emblem,LayoutParams(dp(96),dp(96)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
   fun field(hintText:String,value:String)=EditText(host).apply{
