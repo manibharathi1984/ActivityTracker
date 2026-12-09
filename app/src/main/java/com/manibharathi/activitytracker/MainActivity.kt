@@ -137,7 +137,33 @@ class MainActivity : Activity() {
         header("Settings","Choose when your phone counts your steps.")
         val goalCard=card()
         goalCard.addView(txt("DAILY STEP GOAL",10f,teal,true))
-        goalCard.addView(setting("Step goal",String.format(Locale.getDefault(),"%,d steps",TrackerPrefs.goal(this))){editStepGoal()})
+        val goalRow=row()
+        goalRow.addView(txt("Daily step goal",14f,ink,true),LinearLayout.LayoutParams(0,dp(48),1f))
+        val goalInput=EditText(this).apply{
+            inputType=android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            textSize=16f
+            gravity=Gravity.CENTER
+            setTextColor(teal)
+            setTypeface(null,Typeface.BOLD)
+            setText(TrackerPrefs.goal(this@MainActivity).toString())
+            hint="10000"
+            selectAllOnFocus=true
+            background=GradientDrawable().apply{setColor(Color.rgb(247,245,255));cornerRadius=dp(12).toFloat();setStroke(dp(1),Color.rgb(218,211,255))}
+            setPadding(dp(8),dp(6),dp(8),dp(6))
+        }
+        goalInput.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){
+                s?.toString()?.toIntOrNull()?.takeIf{it>0}?.let{TrackerPrefs.setGoal(this@MainActivity,it)}
+            }
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        goalInput.setOnEditorActionListener{_,_,_->goalInput.clearFocus();true}
+        goalRow.addView(goalInput,LinearLayout.LayoutParams(dp(116),dp(48)))
+        goalRow.addView(txt(" steps",11f,muted,false))
+        goalCard.addView(goalRow)
+        goalCard.addView(txt("Type your daily target here.",10f,muted,false))
         body.addView(goalCard);body.addView(space(12))
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));
         c.addView(setting("Start time",TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this))){pick(true)})
@@ -199,7 +225,13 @@ class MainActivity : Activity() {
     private fun clearShadows(view:View){
         view.elevation=0f
         view.translationZ=0f
-        if(view is Button) view.stateListAnimator=null
+        if(view is Button){
+            view.stateListAnimator=null
+            view.elevation=0f
+            view.translationZ=0f
+            view.foreground=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            view.backgroundTintList=null
+        }
         if(view is android.view.ViewGroup){
             for(i in 0 until view.childCount) clearShadows(view.getChildAt(i))
         }
