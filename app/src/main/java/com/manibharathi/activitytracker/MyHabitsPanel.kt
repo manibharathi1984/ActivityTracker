@@ -1,0 +1,129 @@
+package com.manibharathi.activitytracker
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+private data class HabitRow(val id:Long,val name:String,val category:String,val target:String,val frequency:String)
+
+/** My Habits is rendered inside MainActivity; it never opens a second Activity or replaces the app navigation. */
+class MyHabitsPanel(private val host:Activity):LinearLayout(host){
+ private val prefs=host.getSharedPreferences("activity",Context.MODE_PRIVATE)
+ private val ink=Color.rgb(27,27,61);private val purple=Color.rgb(103,75,235);private val blue=Color.rgb(37,133,235);private val muted=Color.rgb(119,122,151);private val green=Color.rgb(25,174,119);private val white=Color.WHITE
+ private var report=false;private var range=0;private var date=today();private var filter="All"
+ private val done=mutableSetOf<String>()
+ private lateinit var page:LinearLayout
+ init{orientation=VERTICAL;setBackgroundColor(Color.rgb(247,247,253));done.addAll(prefs.getStringSet("done",emptySet())?:emptySet());render()}
+ private fun render(){
+  removeAllViews()
+  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(24))}
+  scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
+  val switcher=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),17);setPadding(dp(4),dp(4),dp(4),dp(4))}
+  switcher.addView(switchButton("My Habits",!report){report=false;render()},LayoutParams(0,dp(44),1f))
+  switcher.addView(switchButton("Report",report){report=true;render()},LayoutParams(0,dp(44),1f))
+  page.addView(switcher);page.addView(space(16))
+  if(report)reportPage()else homePage()
+ }
+ private fun homePage(){
+  heading("My Habits","Plan your day. Build consistency.")
+  val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
+  val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(18));background=gradient()}
+  hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
+  hero.addView(label(if(items.isNotEmpty()&&pct==100)"All done. Great work!" else "Small steps, strong habits.",20f,white,true))
+  hero.addView(label("$pct% complete  •  $completed of ${items.size} activities",12f,white,false))
+  val progress=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;this.progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(white)}
+  hero.addView(progress,LayoutParams(-1,dp(7)).apply{topMargin=dp(12)})
+  page.addView(hero,LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
+  val controls=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
+  controls.addView(action("▣  ${pretty(date)}",white,ink){pickDate()},LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)})
+  controls.addView(action("Filter  ▾",white,purple){filterDialog()},LayoutParams(dp(104),dp(46)).apply{leftMargin=dp(5)})
+  page.addView(controls);page.addView(space(12))
+  page.addView(action("＋   Add Activity",purple,white){editDialog(null)},LayoutParams(-1,dp(48)))
+  page.addView(space(17));page.addView(label("Your activities",19f,ink,true));page.addView(label("$completed completed  •  ${items.size-completed} remaining",11f,muted,false));page.addView(space(7))
+  val visible=items.filter{filter=="All"||(filter=="Completed"&&isDone(it.id,date))||(filter=="Pending"&&!isDone(it.id,date))}
+  visible.forEach{item->
+   val card=card();val row=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
+   val info=LinearLayout(host).apply{orientation=VERTICAL}
+   info.addView(label(item.name,14f,ink,true));info.addView(label("${item.category}  •  ${item.target.ifBlank{"No target"}}  •  ${item.frequency}",10f,muted,false))
+   row.addView(info,LayoutParams(0,-2,1f))
+   row.addView(action(if(isDone(item.id,date))"✓ Done" else "○ Pending",if(isDone(item.id,date))Color.rgb(226,248,238) else Color.rgb(239,236,255),if(isDone(item.id,date))green else purple){toggle(item.id);render()})
+   card.addView(row)
+   val actions=LinearLayout(host).apply{gravity=Gravity.END}
+   actions.addView(textAction("Edit"){editDialog(item)})
+   actions.addView(textAction("Delete"){confirmDelete(item)})
+   card.addView(actions);page.addView(card);page.addView(space(9))
+  }
+  if(visible.isEmpty()){val empty=card();empty.gravity=Gravity.CENTER;empty.addView(label("Your habit list is ready",17f,ink,true));empty.addView(label("Add an activity to start tracking your routine.",11f,muted,false));page.addView(empty)}
+  val insight=card();insight.addView(label("Daily snapshot",15f,ink,true));insight.addView(label("${items.size} total     $completed done     $pct% success",12f,purple,true));insight.addView(space(7));insight.addView(action("Open report  →",Color.rgb(239,236,255),purple){report=true;render()});page.addView(space(8));page.addView(insight)
+ }
+ private fun reportPage(){
+  heading("Habit report","Your consistency, measured simply.")
+  val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(4),dp(4),dp(4),dp(4))}
+  seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
+  val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
+  val summary=card();summary.addView(label(if(range==0)"Today's performance" else "Weekly performance",16f,ink,true))
+  val p=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(purple)}
+  summary.addView(p,LayoutParams(-1,dp(9)));summary.addView(label("$pct%",34f,purple,true));summary.addView(label("$completed completed  •  $pending pending",11f,muted,false));summary.addView(label("${streak()} day activity streak",11f,blue,true));page.addView(summary)
+  page.addView(space(12));val chart=card();chart.addView(label("Completion trend",15f,ink,true))
+  val counts=dates.map{d->items.count{isDone(it.id,d)}};val peak=maxOf(1,items.size);val bars=LinearLayout(host).apply{gravity=Gravity.BOTTOM}
+  counts.forEachIndexed{i,n->val col=LinearLayout(host).apply{orientation=VERTICAL;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
+   col.addView(label(n.toString(),9f,muted,false));col.addView(View(host).apply{background=shape(if(i==counts.lastIndex)purple else Color.rgb(205,197,247),8)},LayoutParams(dp(22),(dp(80)*n/peak).coerceAtLeast(dp(5))).apply{topMargin=dp(5);bottomMargin=dp(5)})
+   col.addView(label(if(range==0)"Today" else SimpleDateFormat("EE",Locale.getDefault()).format(parse(dates[i])).take(1),9f,muted,true));bars.addView(col,LayoutParams(0,-2,1f))
+  };chart.addView(bars);page.addView(chart)
+  page.addView(space(12));val breakdown=card();breakdown.addView(label("Performance breakdown",15f,ink,true));metric(breakdown,"Completed",completed.toString(),green);metric(breakdown,"Pending",pending.toString(),blue);metric(breakdown,"Completion rate","$pct%",purple);metric(breakdown,"Days tracked",dates.size.toString(),ink);page.addView(breakdown)
+  page.addView(space(12));page.addView(action("Save PDF report",purple,white){savePdf(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
+  page.addView(space(8));page.addView(action("Share report",white,purple){share(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
+ }
+ private fun metric(c:LinearLayout,k:String,v:String,color:Int){val r=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(label(k,12f,muted,false),LayoutParams(0,-2,1f));r.addView(label(v,13f,color,true));c.addView(r)}
+ private fun editDialog(old:HabitRow?){
+  val form=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(20),dp(5),dp(20),0)}
+  fun field(h:String,v:String)=EditText(host).apply{hint=h;setText(v);textSize=14f}
+  val name=field("Activity name",old?.name?:"");val category=field("Category",old?.category?:"Personal");val target=field("Target / goal",old?.target?:"");val frequency=field("Frequency (Daily / Weekly)",old?.frequency?:"Daily")
+  listOf(name,category,target,frequency).forEach{form.addView(it)}
+  AlertDialog.Builder(host).setTitle(if(old==null)"Add activity" else "Edit activity").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->if(name.text.isNotBlank()){val value=HabitRow(old?.id?:System.currentTimeMillis(),name.text.toString(),category.text.toString().ifBlank{"Personal"},target.text.toString(),frequency.text.toString().ifBlank{"Daily"});val all=load().toMutableList();val i=all.indexOfFirst{it.id==value.id};if(i<0)all.add(value)else all[i]=value;save(all);render()}}.show()
+ }
+ private fun confirmDelete(item:HabitRow){AlertDialog.Builder(host).setTitle("Delete activity?").setMessage("Remove ${item.name} and its completion history?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->save(load().filterNot{it.id==item.id});done.removeAll{it.startsWith("${item.id}|")};persistDone();render()}.show()}
+ private fun filterDialog(){val opts=arrayOf("All","Completed","Pending");AlertDialog.Builder(host).setTitle("Filter activities").setItems(opts){_,i->filter=opts[i];render()}.show()}
+ private fun pickDate(){val c=Calendar.getInstance();DatePickerDialog(host,{_,y,m,d->date=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);render()},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()}
+ private fun toggle(id:Long){val k="$id|$date";if(!done.add(k))done.remove(k);persistDone()}
+ private fun persistDone(){prefs.edit().putStringSet("done",done).apply()}
+ private fun isDone(id:Long,d:String)=done.contains("$id|$d")
+ private fun load():List<HabitRow>{val raw=prefs.getString("items",null)?:return emptyList();return runCatching{val a=org.json.JSONArray(raw);(0 until a.length()).map{val o=a.getJSONObject(it);HabitRow(o.getLong("id"),o.getString("name"),o.getString("category"),o.optString("target"),o.optString("frequency","Daily"))}}.getOrDefault(emptyList())}
+ private fun save(list:List<HabitRow>){val a=org.json.JSONArray();list.forEach{val o=org.json.JSONObject();o.put("id",it.id);o.put("name",it.name);o.put("category",it.category);o.put("target",it.target);o.put("frequency",it.frequency);a.put(o)};prefs.edit().putString("items",a.toString()).apply()}
+ private fun streak():Int{var n=0;val c=Calendar.getInstance();while(n<366){val d=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.time);if(done.any{it.endsWith("|$d")}){n++;c.add(Calendar.DAY_OF_YEAR,-1)}else break};return n}
+ private fun rangeDates():List<String> = if(range==0)listOf(today()) else (6 downTo 0).map{o->Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,-o)}.let{SimpleDateFormat("yyyy-MM-dd",Locale.US).format(it.time)}}
+ private fun savePdf(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){
+  val doc=PdfDocument();val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());val c=page.canvas;val p=Paint(3);p.color=ink;p.textSize=25f;p.typeface=Typeface.DEFAULT_BOLD;c.drawText("My Habits Report",40f,60f,p);p.textSize=12f;p.typeface=Typeface.DEFAULT;c.drawText("${dates.first()} to ${dates.last()}",40f,86f,p);p.textSize=17f;p.typeface=Typeface.DEFAULT_BOLD;c.drawText("$pct% completion",40f,135f,p);p.textSize=12f;p.typeface=Typeface.DEFAULT;c.drawText("$completed completed • $pending pending",40f,160f,p);var y=210f
+  items.forEach{item->if(y<790f){val n=dates.count{d->isDone(item.id,d)};p.textSize=13f;p.typeface=Typeface.DEFAULT_BOLD;c.drawText(item.name,45f,y,p);p.textSize=10f;p.typeface=Typeface.DEFAULT;c.drawText("${item.category} • ${item.target} • $n/${dates.size} days",45f,y+17,p);y+=42f}}
+  doc.finishPage(page);val bytes=java.io.ByteArrayOutputStream().also{doc.writeTo(it)}.toByteArray();doc.close()
+  val values=android.content.ContentValues().apply{put(android.provider.MediaStore.Downloads.DISPLAY_NAME,"My-Habits-Report.pdf");put(android.provider.MediaStore.Downloads.MIME_TYPE,"application/pdf")}
+  val uri=if(android.os.Build.VERSION.SDK_INT>=29)host.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)else null
+  if(uri!=null){host.contentResolver.openOutputStream(uri)?.use{it.write(bytes)};Toast.makeText(host,"PDF saved to Downloads",Toast.LENGTH_LONG).show()}else Toast.makeText(host,"Unable to save PDF",Toast.LENGTH_LONG).show()
+ }
+ private fun share(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){val text=buildString{append("MY HABITS REPORT\n$pct% • $completed completed • $pending pending\n");items.forEach{append(it.name).append(": ").append(dates.count{d->isDone(it.id,d)}).append("/").append(dates.size).append(" days\n")}};host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share habit report"))}
+ private fun heading(title:String,subtitle:String){page.addView(label("ACTIVITY TRACKER  /  HABITS",10f,purple,true));page.addView(label(title,27f,ink,true));page.addView(label(subtitle,12f,muted,false));page.addView(space(13))}
+ private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
+ private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,15);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
+ private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=11f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
+ private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=s;setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
+ private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(15),dp(14),dp(15),dp(13));background=shape(white,20);elevation=dp(2).toFloat()}
+ private fun shape(color:Int,r:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
+ private fun gradient()=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(purple,blue)).apply{cornerRadius=dp(23).toFloat()}
+ private fun space(h:Int)=View(host).apply{layoutParams=LayoutParams(1,dp(h))}
+ private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+ private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
+ private fun parse(s:String)=SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(s)?:Date()
+ private fun pretty(s:String)=SimpleDateFormat("EEE, MMM d",Locale.US).format(parse(s))
+}
