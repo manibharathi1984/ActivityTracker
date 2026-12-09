@@ -53,20 +53,33 @@ class MainActivity : Activity() {
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(10),dp(8),dp(10),dp(8));elevation=dp(10).toFloat()}
         nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(24).toFloat();setStroke(dp(1),Color.rgb(232,237,250))}
-        listOf("Walking" to "◉","TAP" to "＋","Habits" to "▤","Settings" to "⚙").forEach{(name,ico)->
+        listOf("Walking","TAP","Habits","Settings").forEach{name->
             val selected=tab==name
             val item=LinearLayout(this).apply{
                 orientation=1;gravity=Gravity.CENTER
                 setPadding(dp(4),dp(5),dp(4),dp(5))
                 background=if(selected)shape(Color.rgb(238,235,255),16)else shape(Color.TRANSPARENT,16)
-                addView(txt(ico,24f,if(selected)teal else muted,true))
-                addView(txt(name,10f,if(selected)teal else muted,selected))
+                val image=ImageView(this@MainActivity).apply{
+                    setImageResource(navIcon(name))
+                    imageTintList=android.content.res.ColorStateList.valueOf(if(selected)teal else muted)
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                }
+                addView(image,LinearLayout.LayoutParams(dp(25),dp(25)).apply{gravity=Gravity.CENTER})
+                val label=txt(name,10f,if(selected)teal else muted,selected)
+                label.gravity=Gravity.CENTER
+                addView(label,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(3)})
                 setOnClickListener{tab=name;draw()}
             }
             nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
+    }
+    private fun navIcon(name:String):Int=when(name){
+        "Walking"->android.R.drawable.ic_menu_mylocation
+        "TAP"->android.R.drawable.ic_menu_add
+        "Habits"->android.R.drawable.ic_menu_agenda
+        else->android.R.drawable.ic_menu_preferences
     }
     private fun walking(){
         header("Walking","Your daily movement, clearly measured.","▥",true){tab="Reports";draw()}
