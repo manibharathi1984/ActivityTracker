@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             setTypeface(null,Typeface.BOLD)
             setText(TrackerPrefs.goal(this@MainActivity).toString())
             hint="10000"
-            selectAllOnFocus=true
+            setSelectAllOnFocus(true)
             background=GradientDrawable().apply{setColor(Color.rgb(247,245,255));cornerRadius=dp(12).toFloat();setStroke(dp(1),Color.rgb(218,211,255))}
             setPadding(dp(8),dp(6),dp(8),dp(6))
         }
