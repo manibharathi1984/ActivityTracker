@@ -241,8 +241,9 @@ class MainActivity : Activity() {
         orientation=0
         gravity=Gravity.CENTER_VERTICAL
         setPadding(dp(12),dp(15),dp(10),dp(15))
-        val iconView=txt(i,32f,teal,true).apply{gravity=Gravity.CENTER}
-        addView(iconView,LinearLayout.LayoutParams(dp(54),dp(58)))
+        val enlarged= l=="DISTANCE" || l=="GOAL LEFT" || l=="ACTIVE TIME"
+        val iconView=txt(i,if(enlarged)38f else 32f,teal,true).apply{gravity=Gravity.CENTER}
+        addView(iconView,LinearLayout.LayoutParams(dp(if(enlarged)62 else 54),dp(if(enlarged)66 else 58)))
         val details=LinearLayout(this@MainActivity).apply{
             orientation=1
             gravity=Gravity.CENTER_VERTICAL
