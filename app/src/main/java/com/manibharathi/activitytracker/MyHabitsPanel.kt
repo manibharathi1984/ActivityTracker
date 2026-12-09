@@ -47,7 +47,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   page.addView(hero,LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
   val controls=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
   controls.addView(datePickerAction(),LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)})
-  controls.addView(action("Filter  ▾",white,purple){filterDialog()},LayoutParams(dp(104),dp(46)).apply{leftMargin=dp(5)})
+  controls.addView(action("$filter  ▾",if(filter=="All")white else Color.rgb(235,231,255),if(filter=="All")purple else Color.rgb(75,58,205)){filterDialog()},LayoutParams(dp(112),dp(46)).apply{leftMargin=dp(5)})
   page.addView(controls);page.addView(space(18))
   page.addView(action("＋   Add Activity",purple,white){editDialog(null)},LayoutParams(-1,dp(48)))
   page.addView(space(22));page.addView(label("Your activities",19f,ink,true));page.addView(space(12))
@@ -164,7 +164,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   dialog.window?.setLayout((host.resources.displayMetrics.widthPixels*0.90f).toInt(),-2)
  }
  private fun confirmDelete(item:HabitRow){AlertDialog.Builder(host).setTitle("Delete activity?").setMessage("Remove ${item.name} and its completion history?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->save(load().filterNot{it.id==item.id});done.removeAll{it.startsWith("${item.id}|")};persistDone();render()}.show()}
- private fun filterDialog(){val opts=arrayOf("All","Completed","Pending");AlertDialog.Builder(host).setTitle("Filter activities").setItems(opts){_,i->filter=opts[i];render()}.show()}
+ private fun filterDialog(){val opts=arrayOf("All","Completed","Pending");val selected=opts.indexOf(filter).coerceAtLeast(0);AlertDialog.Builder(host).setTitle("Filter activities").setSingleChoiceItems(opts,selected){dialog,i->filter=opts[i];dialog.dismiss();render()}.setNegativeButton("Cancel",null).show()}
  private fun datePickerAction():View{
   val control=LinearLayout(host).apply{
    orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
