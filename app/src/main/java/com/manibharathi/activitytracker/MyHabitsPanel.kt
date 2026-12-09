@@ -46,7 +46,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   hero.addView(progress,LayoutParams(-1,dp(7)).apply{topMargin=dp(12)})
   page.addView(hero,LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
   val controls=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
-  controls.addView(action("▣  ${pretty(date)}",white,ink){pickDate()},LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)})
+  controls.addView(datePickerAction(),LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)})
   controls.addView(action("Filter  ▾",white,purple){filterDialog()},LayoutParams(dp(104),dp(46)).apply{leftMargin=dp(5)})
   page.addView(controls);page.addView(space(12))
   page.addView(action("＋   Add Activity",purple,white){editDialog(null)},LayoutParams(-1,dp(48)))
@@ -90,7 +90,13 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(4),dp(4),dp(4),dp(4))}
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
-  val summary=card();summary.addView(label(if(range==0)"Today's performance" else "Weekly performance",16f,ink,true))
+  val summary=card()
+  summary.background=GradientDrawable().apply{
+   setColor(if(range==0)Color.rgb(244,241,255) else Color.rgb(239,246,255))
+   cornerRadius=dp(22).toFloat()
+   setStroke(dp(1),if(range==0)Color.rgb(220,213,255) else Color.rgb(211,229,250))
+  }
+  summary.addView(label(if(range==0)"Total performance" else "Weekly performance",16f,ink,true))
   val p=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(purple)}
   summary.addView(p,LayoutParams(-1,dp(9)));summary.addView(label("$pct%",34f,purple,true));summary.addView(label("$completed completed  •  $pending pending",11f,muted,false));summary.addView(label("${streak()} day activity streak",11f,blue,true));page.addView(summary)
   page.addView(space(12));val chart=card();chart.addView(label("Completion trend",15f,ink,true))
@@ -116,9 +122,9 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    emblemImage.setImageResource(res)
    emblemImage.imageTintList=ColorStateList.valueOf(tint)
   }
-  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(54),dp(54),Gravity.CENTER))
+  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(66),dp(66),Gravity.CENTER))
   updateCategoryEmblem(old?.category?: "Fitness")
-  form.addView(emblem,LayoutParams(dp(86),dp(86)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
+  form.addView(emblem,LayoutParams(dp(96),dp(96)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
   fun field(hintText:String,value:String)=EditText(host).apply{
    hint=hintText;setText(value);textSize=14f
    setSingleLine(true)
@@ -176,6 +182,23 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun confirmDelete(item:HabitRow){AlertDialog.Builder(host).setTitle("Delete activity?").setMessage("Remove ${item.name} and its completion history?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->save(load().filterNot{it.id==item.id});done.removeAll{it.startsWith("${item.id}|")};persistDone();render()}.show()}
  private fun filterDialog(){val opts=arrayOf("All","Completed","Pending");AlertDialog.Builder(host).setTitle("Filter activities").setItems(opts){_,i->filter=opts[i];render()}.show()}
+ private fun datePickerAction():View{
+  val control=LinearLayout(host).apply{
+   orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
+   background=shape(white,16)
+   setPadding(dp(14),0,dp(10),0)
+   setOnClickListener{pickDate()}
+  }
+  val icon=ImageView(host).apply{
+   setImageResource(R.drawable.ic_calendar)
+   imageTintList=ColorStateList.valueOf(purple)
+   scaleType=ImageView.ScaleType.CENTER_INSIDE
+   contentDescription="Choose date"
+  }
+  control.addView(icon,LayoutParams(dp(22),dp(22)).apply{rightMargin=dp(9)})
+  control.addView(label(pretty(date),13f,ink,true),LayoutParams(-1,-2))
+  return control
+ }
  private fun pickDate(){val c=Calendar.getInstance();DatePickerDialog(host,{_,y,m,d->date=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);render()},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()}
  private fun toggle(id:Long){val k="$id|$date";if(!done.add(k))done.remove(k);persistDone()}
  private fun persistDone(){prefs.edit().putStringSet("done",done).apply()}
@@ -223,7 +246,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   return FrameLayout(host).apply{
    background=shape(bgColor,50)
    val image=ImageView(host).apply{setImageResource(res);imageTintList=ColorStateList.valueOf(tint);scaleType=ImageView.ScaleType.CENTER_INSIDE}
-   addView(image,FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER))
+   addView(image,FrameLayout.LayoutParams(dp(43),dp(43),Gravity.CENTER))
   }
  }
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
