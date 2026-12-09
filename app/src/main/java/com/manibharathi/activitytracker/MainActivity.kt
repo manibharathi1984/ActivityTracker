@@ -32,10 +32,10 @@ class MainActivity : Activity() {
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(5),dp(10),dp(5),dp(10));elevation=dp(10).toFloat()}
-        listOf("Walking" to "◉","TAP" to "＋","Reports" to "▥","Settings" to "⚙").forEach{(name,ico)->
-            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(0,dp(3),0,dp(3));addView(txt(ico,21f,if(tab==name)teal else muted,true));addView(txt(name,10f,if(tab==name)teal else muted,true));setOnClickListener{tab=name;draw()}}
-            nav.addView(item,LinearLayout.LayoutParams(0,-2,1f))
+        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(7),dp(8),dp(7),dp(9));elevation=dp(8).toFloat()}
+        listOf("Walking" to "◉","TAP" to "＋","My Habits" to "▤","Reports" to "▥","Settings" to "⚙").forEach{(name,ico)->
+            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(2),dp(5),dp(2),dp(5));addView(txt(ico,19f,if(tab==name)teal else muted,true));addView(txt(name,9f,if(tab==name)teal else muted,true));setOnClickListener{if(name=="My Habits"){startActivity(Intent(this@MainActivity,MyHabitsActivity::class.java))}else{tab=name;draw()}}}
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(52),1f))
         }
         root.addView(nav);setContentView(root)
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Reports"->reports(); else->settings()}
