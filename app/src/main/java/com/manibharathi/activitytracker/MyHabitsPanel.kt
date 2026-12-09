@@ -38,7 +38,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  private fun homePage(){
   headingAction("My Habits"){report=true;render()}
   val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
-  val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(18));background=gradient()}
+  val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(22),dp(25),dp(22),dp(24));background=gradient()}
   hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
   hero.addView(label(if(items.isNotEmpty()&&pct==100)"All done. Great work!" else "Today's progress",20f,white,true))
   hero.addView(label("$pct% complete  •  $completed of ${items.size} activities",12f,white,false))
@@ -48,12 +48,12 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   val controls=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
   controls.addView(datePickerAction(),LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)})
   controls.addView(action("Filter  ▾",white,purple){filterDialog()},LayoutParams(dp(104),dp(46)).apply{leftMargin=dp(5)})
-  page.addView(controls);page.addView(space(12))
+  page.addView(controls);page.addView(space(18))
   page.addView(action("＋   Add Activity",purple,white){editDialog(null)},LayoutParams(-1,dp(48)))
-  page.addView(space(17));page.addView(label("Your activities",19f,ink,true));page.addView(space(7))
+  page.addView(space(22));page.addView(label("Your activities",19f,ink,true));page.addView(space(12))
   val visible=items.filter{filter=="All"||(filter=="Completed"&&isDone(it.id,date))||(filter=="Pending"&&!isDone(it.id,date))}
   visible.forEach{item->
-   val itemCard=card()
+   val itemCard=card().apply{setPadding(dp(16),dp(16),dp(16),dp(16))}
    val line=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
    line.addView(categoryIcon(item.category),LayoutParams(dp(52),dp(52)).apply{rightMargin=dp(8)})
    val info=LinearLayout(host).apply{orientation=VERTICAL}
@@ -80,30 +80,30 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
       menu.menu.add("Delete Activity").setOnMenuItemClickListener{confirmDelete(item);true}
       menu.show()
    }
-   itemCard.addView(line);page.addView(itemCard);page.addView(space(9))
+   itemCard.addView(line);page.addView(itemCard);page.addView(space(13))
   }
   if(visible.isEmpty()){val empty=card();empty.gravity=Gravity.CENTER;empty.addView(label("No activities",17f,ink,true));page.addView(empty)}
   
  }
  private fun reportPage(){
   headingAction("Habit report")
-  val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(4),dp(4),dp(4),dp(4))}
-  seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
+  val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(5),dp(5),dp(5),dp(5))}
+  seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(46),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(46),1f));page.addView(seg);page.addView(space(20))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
-  val summary=card()
+  val summary=card().apply{setPadding(dp(22),dp(22),dp(22),dp(22))}
   summary.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{
    cornerRadius=dp(22).toFloat()
   }
-  summary.addView(label(if(range==0)"Total performance" else "Weekly performance",16f,white,true))
+  summary.addView(label(if(range==0)"Today performance" else "Weekly performance",18f,white,true))
   val p=ProgressBar(host,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(white)}
-  summary.addView(p,LayoutParams(-1,dp(9)));summary.addView(label("$pct%",34f,white,true));summary.addView(label("$completed completed  •  $pending pending",11f,white,false));summary.addView(label("${streak()} day activity streak",11f,white,true));page.addView(summary)
-  page.addView(space(12));val chart=card();chart.addView(label("Completion trend",15f,ink,true))
+  summary.addView(p,LayoutParams(-1,dp(10)).apply{topMargin=dp(12);bottomMargin=dp(10)});summary.addView(label("$pct%",38f,white,true));summary.addView(space(5));summary.addView(label("$completed completed  •  $pending pending",12f,white,false));summary.addView(label("${streak()} day activity streak",12f,white,true));page.addView(summary);page.addView(space(18))
+  val chart=card().apply{setPadding(dp(20),dp(20),dp(20),dp(20))};chart.addView(label("Completion trend",16f,ink,true))
   val counts=dates.map{d->items.count{isDone(it.id,d)}};val peak=maxOf(1,items.size);val bars=LinearLayout(host).apply{gravity=Gravity.BOTTOM;setPadding(0,dp(8),0,dp(4))}
   counts.forEachIndexed{i,n->val col=LinearLayout(host).apply{orientation=VERTICAL;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
    col.addView(label(n.toString(),9f,muted,false));col.addView(View(host).apply{background=shape(if(i==counts.lastIndex)purple else Color.rgb(205,197,247),8)},LayoutParams(dp(27),(dp(100)*n/peak).coerceAtLeast(dp(7))).apply{topMargin=dp(5);bottomMargin=dp(5)})
    col.addView(label(if(range==0)"Today" else SimpleDateFormat("EE",Locale.getDefault()).format(parse(dates[i])).take(1),9f,muted,true));bars.addView(col,LayoutParams(0,-2,1f))
   };chart.addView(bars);page.addView(chart)
-  page.addView(space(12));val breakdown=card();breakdown.addView(label("Performance",15f,ink,true));metric(breakdown,"Completed",completed.toString(),green);metric(breakdown,"Pending",pending.toString(),blue);metric(breakdown,"Completion rate","$pct%",purple);metric(breakdown,"Days tracked",dates.size.toString(),ink);page.addView(breakdown)
+  page.addView(space(18));val breakdown=card().apply{setPadding(dp(20),dp(20),dp(20),dp(20))};breakdown.addView(label("Performance",16f,ink,true));page.addView(space(6));metric(breakdown,"Completed",completed.toString(),green);page.addView(space(7));metric(breakdown,"Pending",pending.toString(),blue);page.addView(space(7));metric(breakdown,"Completion rate","$pct%",purple);page.addView(space(7));metric(breakdown,"Days tracked",dates.size.toString(),ink);page.addView(breakdown)
 
  }
  private fun metric(c:LinearLayout,k:String,v:String,color:Int){val r=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(label(k,12f,muted,false),LayoutParams(0,-2,1f));r.addView(label(v,13f,color,true));c.addView(r)}
