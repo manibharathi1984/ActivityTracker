@@ -1,10 +1,12 @@
 package com.manibharathi.activitytracker
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -14,7 +16,6 @@ import android.os.IBinder
 
 class StepTrackingService : Service(), SensorEventListener {
     private lateinit var sensorManager: SensorManager
-    private var counter: Sensor? = null
     private var registered = false
 
     override fun onCreate() {
@@ -25,11 +26,13 @@ class StepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!TrackerPrefs.inWindow(this)) {
+        val permissionMissing = Build.VERSION.SDK_INT >= 29 &&
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        if (!TrackerPrefs.inWindow(this) || permissionMissing) {
             stopSelf()
             return START_NOT_STICKY
         }
-        counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        val counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         if (counter == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -52,13 +55,11 @@ class StepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
     override fun onDestroy() {
         if (registered) sensorManager.unregisterListener(this)
         registered = false
         super.onDestroy()
     }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createChannel() {
@@ -67,13 +68,11 @@ class StepTrackingService : Service(), SensorEventListener {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
-
     private fun notification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "step_tracking") else Notification.Builder(this)
         return builder.setContentTitle("Activity Tracker")
-            .setContentText("Counting steps during your scheduled tracking hours")
+            .setContentText("Counting steps only during your scheduled hours")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .build()
+            .setOngoing(true).build()
     }
 }

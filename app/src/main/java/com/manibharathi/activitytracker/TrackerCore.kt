@@ -1,10 +1,12 @@
 package com.manibharathi.activitytracker
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -61,29 +63,30 @@ object ScheduleManager {
 
     fun apply(context: Context, resetIfStarting: Boolean = false) {
         val c = context.applicationContext
-        val now = Calendar.getInstance()
-        val start = TrackerPrefs.startMinute(c); val end = TrackerPrefs.endMinute(c)
-        if (TrackerPrefs.enabled(c) && start != end) {
-            if (TrackerPrefs.inWindow(c)) {
-                if (resetIfStarting) TrackerPrefs.resetBaseline(c)
-                startService(c)
-            } else stopService(c)
-        } else stopService(c)
-        scheduleNext(c, now)
+        val permissionMissing = Build.VERSION.SDK_INT >= 29 &&
+            c.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        if (!TrackerPrefs.enabled(c) || !TrackerPrefs.inWindow(c) || permissionMissing) {
+            c.stopService(Intent(c, StepTrackingService::class.java))
+        } else {
+            if (resetIfStarting) TrackerPrefs.resetBaseline(c)
+            val i = Intent(c, StepTrackingService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+        }
+        scheduleNext(c, Calendar.getInstance())
     }
-
-    private fun startService(c: Context) {
-        val i = Intent(c, StepTrackingService::class.java)
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
-    }
-    private fun stopService(c: Context) { c.stopService(Intent(c, StepTrackingService::class.java)) }
 
     private fun scheduleNext(c: Context, now: Calendar) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val start = TrackerPrefs.startMinute(c); val end = TrackerPrefs.endMinute(c)
+        val actions = listOf(ACTION_WINDOW_START, ACTION_WINDOW_END)
+        actions.forEachIndexed { index, action ->
+            val old = PendingIntent.getBroadcast(c, REQ + index, Intent(c, ScheduleReceiver::class.java).setAction(action),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            if (old != null) { am.cancel(old); old.cancel() }
+        }
+        if (!TrackerPrefs.enabled(c) || TrackerPrefs.startMinute(c) == TrackerPrefs.endMinute(c)) return
         val candidates = ArrayList<Pair<Long, String>>()
         for (dayOffset in 0..1) {
-            for (item in listOf(Pair(start, ACTION_WINDOW_START), Pair(end, ACTION_WINDOW_END))) {
+            for (item in listOf(Pair(TrackerPrefs.startMinute(c), ACTION_WINDOW_START), Pair(TrackerPrefs.endMinute(c), ACTION_WINDOW_END))) {
                 val t = Calendar.getInstance().apply {
                     timeInMillis = now.timeInMillis
                     add(Calendar.DAY_OF_YEAR, dayOffset)
@@ -95,8 +98,9 @@ object ScheduleManager {
             }
         }
         val next = candidates.minByOrNull { it.first } ?: return
-        val intent = Intent(c, ScheduleReceiver::class.java).setAction(next.second)
-        val pi = PendingIntent.getBroadcast(c, REQ, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val request = if (next.second == ACTION_WINDOW_START) REQ else REQ + 1
+        val pi = PendingIntent.getBroadcast(c, request, Intent(c, ScheduleReceiver::class.java).setAction(next.second),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.first, pi)
         else am.set(AlarmManager.RTC_WAKEUP, next.first, pi)
     }
