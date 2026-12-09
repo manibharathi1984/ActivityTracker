@@ -1,145 +1,51 @@
 package com.manibharathi.activitytracker
-
 import android.Manifest
-import android.app.Activity
-import android.app.TimePickerDialog
-import android.content.Intent
+import android.app.*
+import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
-import java.util.Locale
-
-class MainActivity : Activity() {
-    private lateinit var stepsText: TextView
-    private lateinit var goalText: TextView
-    private lateinit var statusText: TextView
-    private lateinit var scheduleText: TextView
-    private lateinit var distanceText: TextView
-    private lateinit var caloriesText: TextView
-    private val handler = Handler(Looper.getMainLooper())
-    private val refresh = object : Runnable {
-        override fun run() { updateDashboard(); handler.postDelayed(this, 3000) }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        requestNeededPermissions()
-        buildUi()
-        ScheduleManager.apply(this)
-        handler.post(refresh)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        updateDashboard()
-        ScheduleManager.apply(this)
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacks(refresh)
-        super.onDestroy()
-    }
-
-    private fun requestNeededPermissions() {
-        val needed = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED)
-            needed.add(Manifest.permission.ACTIVITY_RECOGNITION)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            needed.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 12)
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 12) {
-            if (grantResults.any { it != PackageManager.PERMISSION_GRANTED }) {
-                Toast.makeText(this, "Allow Activity Recognition and notifications for scheduled tracking.", Toast.LENGTH_LONG).show()
-            } else ScheduleManager.apply(this)
-        }
-    }
-
-    private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 30, 24, 24)
-            setBackgroundColor(Color.rgb(246, 248, 252))
-        }
-        val title = text("Activity Tracker", 27f, Color.rgb(25, 35, 55), true)
-        root.addView(title)
-        root.addView(text("Phone-only • Offline step tracking", 14f, Color.GRAY, false))
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(20, 26, 20, 26)
-            setBackgroundColor(Color.WHITE)
-        }
-        val label = text("TODAY'S STEPS", 14f, Color.DKGRAY, true)
-        stepsText = text("0", 48f, Color.rgb(20, 145, 105), true)
-        goalText = text("Goal: 10,000", 15f, Color.DKGRAY, false)
-        card.addView(label); card.addView(stepsText); card.addView(goalText)
-        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
-        statusText = text("Tracking status", 17f, Color.rgb(30, 50, 70), true)
-        scheduleText = text("Schedule", 15f, Color.DKGRAY, false)
-        distanceText = text("Distance: 0.00 km", 16f, Color.DKGRAY, false)
-        caloriesText = text("Calories: 0 kcal (estimate)", 16f, Color.DKGRAY, false)
-        root.addView(statusText); root.addView(scheduleText); root.addView(distanceText); root.addView(caloriesText)
-
-        val settings = text("TRACKING SCHEDULE", 18f, Color.rgb(25, 35, 55), true)
-        settings.setPadding(0, 28, 0, 10); root.addView(settings)
-        root.addView(button("Change start time") { pickTime(true) })
-        root.addView(button("Change end time") { pickTime(false) })
-        root.addView(button("Daily step goal") { pickGoal() })
-        root.addView(button("Enable / Disable tracking") {
-            TrackerPrefs.setEnabled(this, !TrackerPrefs.enabled(this))
-            ScheduleManager.apply(this, true); updateDashboard()
-        })
-        root.addView(button("Refresh tracking now") { ScheduleManager.apply(this); updateDashboard() })
-        val note = text("Tracking runs only inside your selected time window. Screen-off tracking uses Android Step Counter and an ongoing notification. Steps outside the window are not added.", 13f, Color.GRAY, false)
-        note.setPadding(0, 18, 0, 0); root.addView(note)
-        setContentView(root)
-    }
-
-    private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =
-        TextView(this).apply { text = value; textSize = size; setTextColor(color); if (bold) setTypeface(null, 1); setPadding(0, 7, 0, 7) }
-
-    private fun button(value: String, action: () -> Unit): Button =
-        Button(this).apply { text = value; isAllCaps = false; setOnClickListener { action() } }
-
-    private fun pickTime(isStart: Boolean) {
-        val current = if (isStart) TrackerPrefs.startMinute(this) else TrackerPrefs.endMinute(this)
-        TimePickerDialog(this, { _, hour, minute ->
-            val v = hour * 60 + minute
-            if (isStart) TrackerPrefs.setStart(this, v) else TrackerPrefs.setEnd(this, v)
-            ScheduleManager.apply(this, true); updateDashboard()
-        }, current / 60, current % 60, false).show()
-    }
-
-    private fun pickGoal() {
-        val options = arrayOf("5,000", "7,500", "10,000", "12,500", "15,000", "20,000")
-        android.app.AlertDialog.Builder(this).setTitle("Daily step goal").setItems(options) { _, which ->
-            TrackerPrefs.setGoal(this, options[which].replace(",", "").toInt())
-            updateDashboard()
-        }.show()
-    }
-
-    private fun updateDashboard() {
-        val count = TrackerPrefs.steps(this)
-        val goal = TrackerPrefs.goal(this)
-        stepsText.text = String.format(Locale.getDefault(), "%,d", count)
-        goalText.text = "Goal: " + String.format(Locale.getDefault(), "%,d", goal) + " • " + (count * 100 / goal.coerceAtLeast(1)) + "%"
-        statusText.text = if (TrackerPrefs.inWindow(this)) "● Tracking is ON" else "○ Tracking is OFF"
-        statusText.setTextColor(if (TrackerPrefs.inWindow(this)) Color.rgb(20, 145, 105) else Color.GRAY)
-        scheduleText.text = "Daily schedule: " + TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this)) + " – " + TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))
-        distanceText.text = String.format(Locale.getDefault(), "Distance: %.2f km (estimated)", count * 0.75 / 1000.0)
-        caloriesText.text = String.format(Locale.getDefault(), "Calories: %.0f kcal (estimated)", count * 0.04)
-    }
+import android.widget.*
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.math.max
+class MainActivity:Activity(){
+ private val bg=Color.rgb(244,247,251);private val ink=Color.rgb(22,37,57);private val teal=Color.rgb(0,157,137);private val muted=Color.rgb(116,132,150)
+ private lateinit var body:LinearLayout;private var tab="Today"
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=Color.WHITE;if(Build.VERSION.SDK_INT>=23)window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;ask();ScheduleManager.apply(this);draw()}
+ override fun onResume(){super.onResume();ScheduleManager.apply(this);if(::body.isInitialized)draw()}
+ private fun ask(){val a=mutableListOf<String>();if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.ACTIVITY_RECOGNITION);if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.ACCESS_FINE_LOCATION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.POST_NOTIFICATIONS);if(a.isNotEmpty())requestPermissions(a.toTypedArray(),7)}
+ override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==7){ScheduleManager.apply(this);draw()}}
+ private fun draw(){val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)};val sc=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(24))};sc.addView(body);root.addView(sc,LinearLayout.LayoutParams(-1,0,1f));val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(0,dp(9),0,dp(9));elevation=dp(8).toFloat()};listOf("Today" to "⌂","Activities" to "✦","Reports" to "▥","Settings" to "⚙").forEach{(n,i)->val v=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;addView(txt(i,22f,if(tab==n)teal else muted,true));addView(txt(n,10f,if(tab==n)teal else muted,true));setOnClickListener{tab=n;draw()}};nav.addView(v,LinearLayout.LayoutParams(0,-2,1f))};root.addView(nav);setContentView(root);when(tab){"Today"->home();"Activities"->activities();"Reports"->reports();else->settings()}}
+ private fun home(){val r=row();val q=col();q.addView(txt("ACTIVITY TRACKER",10f,teal,true));q.addView(txt("Move with purpose.",26f,ink,true));r.addView(q,LinearLayout.LayoutParams(0,-2,1f));r.addView(chip(if(TrackerPrefs.inWindow(this))"● LIVE" else "○ PAUSED"));body.addView(r);body.addView(txt(SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(Date()),13f,muted,false))
+ val n=TrackerPrefs.steps(this);val goal=TrackerPrefs.goal(this);val pct=(n*100/max(1,goal)).coerceAtMost(100);val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(22),dp(22),dp(20));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(7,29,57),Color.rgb(0,105,105))).apply{cornerRadius=dp(25).toFloat()}}
+ hero.addView(txt("TODAY'S STEPS",11f,Color.LTGRAY,true));hero.addView(txt(String.format(Locale.getDefault(),"%,d",n),48f,Color.WHITE,true));hero.addView(txt("of "+String.format(Locale.getDefault(),"%,d",goal)+" steps",13f,Color.LTGRAY,false));val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(193,239,92))};hero.addView(bar,LinearLayout.LayoutParams(-1,dp(8)).apply{topMargin=dp(14)});hero.addView(txt(pct.toString()+"% completed  •  "+(goal-n).coerceAtLeast(0)+" to go",12f,Color.WHITE,true));body.addView(hero,lp().apply{topMargin=dp(18);bottomMargin=dp(18)})
+ body.addView(section("Movement summary","TODAY"));val stats=row();stats.addView(metric("↗","DISTANCE",String.format(Locale.getDefault(),"%.2f km",n*.75/1000),"Estimated"),LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(6)});stats.addView(metric("◉","CALORIES",(n*.04).toInt().toString()+" kcal","Estimated"),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)});body.addView(stats);body.addView(space(18));body.addView(section("Quick start","MOVE"));val actions=row();listOf("🚶" to "Walk","🏃" to "Run","◌" to "Move").forEach{(i,s)->actions.addView(tile(i,s){start(s.lowercase())},LinearLayout.LayoutParams(0,dp(88),1f).apply{leftMargin=dp(4);rightMargin=dp(4)})};body.addView(actions);body.addView(space(18));body.addView(section("Weekly activity","7 DAYS"));body.addView(chart());body.addView(space(18));tool("📍","Parking location","Save your current GPS position"){parking()}}
+ private fun activities(){header("Activity hub","Choose a session or daily tool.");activity("🚶","Walking","Timer, steps and distance estimate"){start("walking")};activity("🏃","Running","GPS route, duration and pace estimate"){start("running")};activity("◌","Movement","Record active time and step difference"){start("movement")};activity("📍","Parking tracker","Save your current coordinates"){parking()};activity("🎯","Daily step goal","Choose your target"){goalPicker()}}
+ private fun reports(){header("Progress & reports","Your movement and recent sessions.");val n=TrackerPrefs.steps(this);body.addView(metric("✦","TODAY",String.format(Locale.getDefault(),"%,d steps",n),(n*100/max(1,TrackerPrefs.goal(this))).toString()+"% of goal"));body.addView(space(12));body.addView(section("Step history","LAST 7 DAYS"));body.addView(chart());body.addView(space(12));body.addView(section("Recent sessions","ACTIVITY LOG"));val a=SessionStore.list(this);if(a.length()==0)body.addView(card().apply{addView(txt("No saved sessions yet",15f,ink,true));addView(txt("Completed walks and runs appear here.",12f,muted,false))})else for(i in 0 until minOf(30,a.length())){val x=a.getJSONObject(i);body.addView(card().apply{addView(txt(x.optString("type").uppercase(Locale.getDefault()),15f,ink,true));addView(txt(x.optInt("minutes").toString()+" min  •  "+x.optInt("steps")+" steps  •  "+String.format(Locale.getDefault(),"%.2f km",x.optDouble("km")),12f,muted,false));addView(txt(x.optString("date"),10f,muted,false))});body.addView(space(7))};body.addView(txt("Distance and calorie values are estimates. GPS route distance is calculated from recorded location points.",12f,muted,false))}
+ private fun settings(){header("Settings","Your schedule. Your goals. Your control.");val c=card();c.addView(txt("BACKGROUND STEP TRACKING",10f,teal,true));c.addView(txt("Runs only during your chosen hours",17f,ink,true));c.addView(txt("Screen-off step counting uses Android's step-counter sensor and an ongoing notification.",12f,muted,false));c.addView(setting("Start time",TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this))){pick(true)});c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)});c.addView(setting("Tracking enabled",if(TrackerPrefs.enabled(this))"On" else "Off"){TrackerPrefs.setEnabled(this,!TrackerPrefs.enabled(this));ScheduleManager.apply(this,true);draw()});body.addView(c);body.addView(space(12));body.addView(card().apply{addView(txt("DAILY STEP TARGET",10f,teal,true));addView(setting("Step goal",TrackerPrefs.goal(this@MainActivity).toString()+" steps"){goalPicker()})});body.addView(space(12));body.addView(card().apply{addView(txt("LOCATION & PRIVACY",10f,teal,true));addView(txt("GPS is used only for a running session and when saving a parking location. Step tracking does not use GPS.",12f,muted,false));addView(setting("Location permission",if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)"Granted" else "Not granted"){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),7)})});body.addView(space(12));body.addView(card().apply{addView(txt("PHONE ONLY • OFFLINE",10f,teal,true));addView(txt("No smartwatch needed. Battery optimisation or force-stopping the app can interrupt background tracking.",12f,muted,false))})}
+ private fun start(kind:String){val p=getSharedPreferences("session_active",0);if(p.getBoolean("active",false)){Toast.makeText(this,"Finish the active session first.",Toast.LENGTH_LONG).show();return};if(kind=="running"&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),7);return};p.edit().clear().putBoolean("active",true).putString("type",kind).putLong("start",System.currentTimeMillis()).putInt("base",TrackerPrefs.steps(this)).apply();val i=Intent(this,ActivitySessionService::class.java).putExtra("type",kind);if(Build.VERSION.SDK_INT>=26)startForegroundService(i)else startService(i);AlertDialog.Builder(this).setTitle(kind.uppercase(Locale.getDefault())+" started").setMessage("Session is running. Finish it when you are done.").setPositiveButton("Finish"){_,_->finish()}.setNegativeButton("Continue",null).show()}
+ private fun finish(){val p=getSharedPreferences("session_active",0);if(!p.getBoolean("active",false))return;stopService(Intent(this,ActivitySessionService::class.java));val mins=((System.currentTimeMillis()-p.getLong("start",System.currentTimeMillis()))/60000).toInt();val steps=(TrackerPrefs.steps(this)-p.getInt("base",0)).coerceAtLeast(0);val type=p.getString("type","activity")?:"activity";val km=if(type=="running")p.getFloat("route_km",0f).toDouble()else steps*.75/1000.0;SessionStore.add(this,type,mins,steps,km);p.edit().clear().apply();AlertDialog.Builder(this).setTitle("Session saved").setMessage(mins.toString()+" min  •  "+steps+" steps  •  "+String.format(Locale.getDefault(),"%.2f km",km)).setPositiveButton("View report"){_,_->tab="Reports";draw()}.show()}
+ private fun parking(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),7);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).mapNotNull{try{lm.getLastKnownLocation(it)}catch(_:Exception){null}}.maxByOrNull{it.time};if(loc==null){Toast.makeText(this,"Turn on GPS and try again after location is available.",Toast.LENGTH_LONG).show();return};getSharedPreferences("parking",0).edit().putString("lat",loc.latitude.toString()).putString("lon",loc.longitude.toString()).putLong("time",System.currentTimeMillis()).apply();AlertDialog.Builder(this).setTitle("Parking location saved").setMessage(String.format(Locale.US,"%.5f, %.5f",loc.latitude,loc.longitude)).setPositiveButton("Done",null).show()}catch(_:SecurityException){Toast.makeText(this,"Location permission required.",Toast.LENGTH_LONG).show()}}
+ private fun pick(s:Boolean){val v=if(s)TrackerPrefs.startMinute(this)else TrackerPrefs.endMinute(this);TimePickerDialog(this,{_,h,m->if(s)TrackerPrefs.setStart(this,h*60+m)else TrackerPrefs.setEnd(this,h*60+m);ScheduleManager.apply(this,true);draw()},v/60,v%60,false).show()}
+ private fun goalPicker(){val a=arrayOf("5,000","7,500","10,000","12,500","15,000","20,000");AlertDialog.Builder(this).setTitle("Daily step goal").setItems(a){_,i->TrackerPrefs.setGoal(this,a[i].replace(",","").toInt());draw()}.show()}
+ private fun chart():View{val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val maxv=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM};values.forEachIndexed{i,v->val q=col().apply{gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL};q.addView(txt(if(v>0)(v/1000).toString()+"k" else "—",9f,muted,false));q.addView(View(this).apply{background=shape(if(i==6)teal else Color.rgb(211,225,234),8)},LinearLayout.LayoutParams(dp(20),(dp(72)*v/maxv).coerceAtLeast(dp(5))).apply{topMargin=dp(6);bottomMargin=dp(6)});val cal=Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,i-6)};q.addView(txt(SimpleDateFormat("EE",Locale.getDefault()).format(cal.time).take(1),10f,muted,true));bars.addView(q,LinearLayout.LayoutParams(0,-2,1f))};c.addView(bars);return c}
+ private fun header(a:String,b:String){body.addView(txt("ACTIVITY TRACKER",10f,teal,true));body.addView(txt(a,28f,ink,true));body.addView(txt(b,13f,muted,false))}
+ private fun section(a:String,b:String)=row().apply{addView(txt(a,18f,ink,true),LinearLayout.LayoutParams(0,-2,1f));addView(txt(b,9f,muted,true));setPadding(0,0,0,dp(10))}
+ private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,20f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,19f,ink,true));addView(txt(h,10f,muted,false))}
+ private fun tile(i:String,n:String,a:()->Unit)=card().apply{gravity=Gravity.CENTER;addView(txt(i,24f,teal,true));addView(txt(n,12f,ink,true));setOnClickListener{a()}}
+ private fun activity(i:String,n:String,d:String,a:()->Unit){val c=card();val r=row();r.addView(txt(i,26f,teal,true),LinearLayout.LayoutParams(dp(45),-2));val q=col();q.addView(txt(n,16f,ink,true));q.addView(txt(d,12f,muted,false));r.addView(q,LinearLayout.LayoutParams(0,-2,1f));r.addView(txt("›",24f,teal,true));c.addView(r);c.setOnClickListener{a()};body.addView(c);body.addView(space(8))}
+ private fun tool(i:String,n:String,d:String,a:()->Unit){val c=card();val r=row();r.addView(txt(i,23f,teal,true),LinearLayout.LayoutParams(dp(44),-2));val q=col();q.addView(txt(n,15f,ink,true));q.addView(txt(d,11f,muted,false));r.addView(q,LinearLayout.LayoutParams(0,-2,1f));c.addView(r);c.setOnClickListener{a()};body.addView(c)}
+ private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=col();q.addView(txt(a,14f,ink,true));q.addView(txt(b,11f,muted,false));addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(12),0,dp(12));setOnClickListener{click()}}
+ private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(16),dp(15),dp(16),dp(15));background=shape(Color.WHITE,19);elevation=dp(2).toFloat()}
+ private fun row()=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL};private fun col()=LinearLayout(this).apply{orientation=1}
+ private fun txt(s:String,z:Float,c:Int,b:Boolean)=TextView(this).apply{text=s;textSize=z;setTextColor(c);if(b)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
+ private fun chip(s:String)=TextView(this).apply{text=s;textSize=9f;setTextColor(teal);setPadding(dp(10),dp(8),dp(10),dp(8));background=shape(Color.WHITE,30)}
+ private fun shape(c:Int,r:Int)=GradientDrawable().apply{setColor(c);cornerRadius=dp(r).toFloat()};private fun space(h:Int)=View(this).apply{layoutParams=LinearLayout.LayoutParams(1,dp(h))};private fun lp()=LinearLayout.LayoutParams(-1,-2);private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
 }
