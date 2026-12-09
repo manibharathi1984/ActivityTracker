@@ -193,7 +193,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   if(uri!=null){host.contentResolver.openOutputStream(uri)?.use{it.write(bytes)};Toast.makeText(host,"PDF saved to Downloads",Toast.LENGTH_LONG).show()}else Toast.makeText(host,"Unable to save PDF",Toast.LENGTH_LONG).show()
  }
  private fun share(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){val text=buildString{append("MY HABITS REPORT\n$pct% • $completed completed • $pending pending\n");items.forEach{append(it.name).append(": ").append(dates.count{d->isDone(it.id,d)}).append("/").append(dates.size).append(" days\n")}};host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share habit report"))}
- private fun headingAction(title:String,click:()->Unit){
+ private fun headingAction(title:String,click:()->Unit = {}){
   val top=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
   top.addView(label(title,27f,ink,true),LayoutParams(0,-2,1f))
   val iconView=ImageView(host).apply{
