@@ -20,8 +20,9 @@ import java.util.*
 import kotlin.math.max
 
 class MainActivity : Activity() {
-    private val bg=Color.rgb(247,247,253); private val ink=Color.rgb(27,27,61)
-    private val teal=Color.rgb(103,75,235); private val muted=Color.rgb(119,122,151)
+    private val bg=Color.rgb(244,247,255); private val ink=Color.rgb(25,31, sixty())
+    private val teal=Color.rgb(91,75,235); private val muted=Color.rgb(112,123,151)
+    private fun sixty()=61
     private lateinit var body:LinearLayout
     private lateinit var pageScroll:ScrollView
     private var tab="Walking"; private var tapPage="Single Tap"
@@ -48,20 +49,21 @@ class MainActivity : Activity() {
             }
         }else{root.fitsSystemWindows=true}
         val previousScroll=if(::pageScroll.isInitialized)pageScroll.scrollY else 0
-        val scroll=ScrollView(this);pageScroll=scroll;body=LinearLayout(this).apply{orientation=1;setPadding(0,dp(18),0,dp(22))}
+        val scroll=ScrollView(this);pageScroll=scroll;body=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(24))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(12),dp(10),dp(12),dp(10));elevation=dp(12).toFloat()}
-        nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
+        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(10),dp(8),dp(10),dp(8));elevation=dp(10).toFloat()}
+        nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(24).toFloat();setStroke(dp(1),Color.rgb(232,237,250))}
         listOf("Walking" to "◉","TAP" to "＋","Habits" to "▤","Settings" to "⚙").forEach{(name,ico)->
             val selected=tab==name
             val item=LinearLayout(this).apply{
                 orientation=1;gravity=Gravity.CENTER
                 setPadding(dp(4),dp(5),dp(4),dp(5))
-                background=if(selected)shape(Color.rgb(239,235,255),15)else shape(Color.TRANSPARENT,15)
-                addView(txt(ico,29f,if(selected)teal else muted,true))
+                background=if(selected)shape(Color.rgb(238,235,255),16)else shape(Color.TRANSPARENT,16)
+                addView(txt(ico,24f,if(selected)teal else muted,true))
+                addView(txt(name,10f,if(selected)teal else muted,selected))
                 setOnClickListener{tab=name;draw()}
             }
-            nav.addView(item,LinearLayout.LayoutParams(0,dp(58),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
@@ -69,7 +71,7 @@ class MainActivity : Activity() {
     private fun walking(){
         header("Walking","Your daily movement, clearly measured.","▥",true){tab="Reports";draw()}
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
-        val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(103,75,235),Color.rgb(37,133,235))).apply{cornerRadius=dp(25).toFloat()}}
+        val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
         hero.addView(txt(String.format(Locale.getDefault(),"%,d",steps),48f,Color.WHITE,true))
         hero.addView(txt("Steps recorded today",13f,Color.WHITE,false))
@@ -152,7 +154,7 @@ class MainActivity : Activity() {
     private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true));addView(txt(b,11f,muted,false))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
     private fun pill(s:String,selected:Boolean,click:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(if(selected)Color.WHITE else ink);background=shape(if(selected)teal else Color.WHITE,14);setOnClickListener{click()}}
     private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{click()}};body.addView(b,lp())}
-    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(17),dp(17),dp(17),dp(17));background=shape(Color.WHITE,20);elevation=dp(2).toFloat()}
+    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=dp(3).toFloat()}
     private fun row()=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=max(size,12f);setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
     private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
