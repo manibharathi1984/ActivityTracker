@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -29,6 +30,8 @@ class MainActivity : Activity() {
     private val autoRefreshTask=object:Runnable{override fun run(){if(tab=="Walking")draw();refreshHandler.postDelayed(this,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L)}}
 
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=Color.WHITE;if(Build.VERSION.SDK_INT>=23)window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;ask();ScheduleManager.apply(this);draw()}
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed(){if(tab!="Walking"){tab="Walking";tapPage="Single Tap";draw()}else super.onBackPressed()}
     override fun onResume(){super.onResume();ScheduleManager.apply(this);if(::body.isInitialized)draw();refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this)*1000L)}
     override fun onPause(){refreshHandler.removeCallbacks(autoRefreshTask);super.onPause()}
     private fun ask(){val a=mutableListOf<String>();if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.ACTIVITY_RECOGNITION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.POST_NOTIFICATIONS);if(a.isNotEmpty())requestPermissions(a.toTypedArray(),7)}
@@ -36,8 +39,16 @@ class MainActivity : Activity() {
 
     private fun draw(){
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
+        if(Build.VERSION.SDK_INT>=30){
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener{v,insets->
+                val safe=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(0,safe.top,0,safe.bottom)
+                insets
+            }
+        }else{root.fitsSystemWindows=true}
         val previousScroll=if(::pageScroll.isInitialized)pageScroll.scrollY else 0
-        val scroll=ScrollView(this);pageScroll=scroll;body=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(18),dp(20),dp(22))}
+        val scroll=ScrollView(this);pageScroll=scroll;body=LinearLayout(this).apply{orientation=1;setPadding(0,dp(18),0,dp(22))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(12),dp(10),dp(12),dp(10));elevation=dp(12).toFloat()}
         nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
@@ -45,13 +56,12 @@ class MainActivity : Activity() {
             val selected=tab==name
             val item=LinearLayout(this).apply{
                 orientation=1;gravity=Gravity.CENTER
-                setPadding(dp(4),dp(7),dp(4),dp(7))
+                setPadding(dp(4),dp(5),dp(4),dp(5))
                 background=if(selected)shape(Color.rgb(239,235,255),15)else shape(Color.TRANSPARENT,15)
-                addView(txt(ico,20f,if(selected)teal else muted,true))
-                addView(txt(name,10f,if(selected)teal else muted,true))
+                addView(txt(ico,29f,if(selected)teal else muted,true))
                 setOnClickListener{tab=name;draw()}
             }
-            nav.addView(item,LinearLayout.LayoutParams(0,dp(66),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(58),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
@@ -144,7 +154,7 @@ class MainActivity : Activity() {
     private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{click()}};body.addView(b,lp())}
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(17),dp(17),dp(17),dp(17));background=shape(Color.WHITE,20);elevation=dp(2).toFloat()}
     private fun row()=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
-    private fun txt(s:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size;setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
+    private fun txt(s:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=max(size,12f);setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
     private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
     private fun space(h:Int)=View(this).apply{layoutParams=LinearLayout.LayoutParams(1,dp(h))}
     private fun lp()=LinearLayout.LayoutParams(-1,-2)
