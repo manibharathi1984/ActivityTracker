@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     private var tab="Walking"; private var tapPage="Single Tap"
     private val taps by lazy { getSharedPreferences("tap_activity",0) }
     private val refreshHandler=Handler(Looper.getMainLooper())
-    private val autoRefreshTask=object:Runnable{override fun run(){if(tab=="Walking")draw();refreshHandler.postDelayed(this,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L)}}
+    private val autoRefreshTask=object:Runnable{override fun run(){if(tab=="Walking"){ScheduleManager.apply(this@MainActivity);draw()};refreshHandler.postDelayed(this,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L)}}
 
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=Color.WHITE;if(Build.VERSION.SDK_INT>=23)window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;ask();ScheduleManager.apply(this);draw()}
     @Deprecated("Deprecated in Android")
@@ -83,6 +83,7 @@ class MainActivity : Activity() {
     }
     private fun walking(){
         header("Walking","", null,true)
+        body.addView(stepTrackingStatus())
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04;val goal=TrackerPrefs.goal(this).coerceAtLeast(1);val pct=(steps*100/goal).coerceAtMost(100);val remaining=(goal-steps).coerceAtLeast(0)
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
@@ -105,6 +106,22 @@ class MainActivity : Activity() {
         body.addView(section("Last 7 days",""));body.addView(chart())
         body.addView(space(12))
         
+    }
+    private fun stepTrackingStatus():View {
+        val manager = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+        val hasSensor = manager.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) != null ||
+            manager.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_DETECTOR) != null
+        val permissionMissing = Build.VERSION.SDK_INT >= 29 &&
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        val message = when {
+            permissionMissing -> "Allow Physical activity permission to count your steps."
+            !TrackerPrefs.enabled(this) -> "Step tracking is turned off. Enable it in Settings."
+            !TrackerPrefs.inWindow(this) -> "Tracking is paused outside your selected hours. Change the schedule in Settings."
+            !hasSensor -> "This phone does not expose a compatible step sensor."
+            else -> TrackerPrefs.sensorStatus(this)
+        }
+        return txt(message,12f,if(message.contains("active",true)) Color.rgb(28,132,91) else muted,false)
+            .apply { setPadding(dp(2),dp(8),dp(2),dp(8)) }
     }
     private fun tapHome(){
         header("TAP","A simple counter for every tap.")
@@ -214,7 +231,15 @@ class MainActivity : Activity() {
                 scaleType=ImageView.ScaleType.CENTER
                 background=shape(Color.TRANSPARENT,12)
                 contentDescription="Refresh steps"
-                setOnClickListener{ScheduleManager.apply(this@MainActivity);Toast.makeText(this@MainActivity,"Step count refreshed",Toast.LENGTH_SHORT).show();draw()}
+                setOnClickListener{
+                    if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+                        ask()
+                    } else {
+                        ScheduleManager.apply(this@MainActivity)
+                        Toast.makeText(this@MainActivity,"Step sensor checked. The count updates when the phone reports the next step.",Toast.LENGTH_LONG).show()
+                    }
+                    draw()
+                }
             }
             top.addView(r,LinearLayout.LayoutParams(dp(34),dp(34)))
             body.addView(top)
