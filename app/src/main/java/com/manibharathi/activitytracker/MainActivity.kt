@@ -34,16 +34,23 @@ class MainActivity : Activity() {
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setBackgroundColor(Color.WHITE);setPadding(dp(9),dp(8),dp(9),dp(9));elevation=dp(12).toFloat()}
         nav.background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(23).toFloat()}
-        listOf("Walking" to "◉","TAP" to "＋","Habits" to "▤","Reports" to "▥","Settings" to "⚙").forEach{(name,ico)->
+        listOf("Walking" to "⌂","TAP" to "＋","Habits" to "▤","Settings" to "⚙").forEach{(name,ico)->
             val selected=tab==name
-            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(2),dp(6),dp(2),dp(6));background=if(selected)shape(Color.rgb(239,235,255),16)else shape(Color.TRANSPARENT,16);addView(txt(ico,19f,if(selected)teal else muted,true));addView(txt(name,9f,if(selected)teal else muted,true));setOnClickListener{tab=name;draw()}}
-            nav.addView(item,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(2);rightMargin=dp(2)})
+            val item=LinearLayout(this).apply{
+                orientation=1;gravity=Gravity.CENTER
+                setPadding(dp(3),dp(5),dp(3),dp(5))
+                background=if(selected)shape(Color.rgb(239,235,255),15)else shape(Color.TRANSPARENT,15)
+                addView(txt(ico,20f,if(selected)teal else muted,true))
+                addView(txt(name,10f,if(selected)teal else muted,true))
+                setOnClickListener{tab=name;draw()}
+            }
+            nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
         root.addView(nav);setContentView(root)
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); "Reports"->reports(); else->settings()}
     }
     private fun walking(){
-        header("Walking","Your daily movement, clearly measured.")
+        header("Walking","Your daily movement, clearly measured.","▤"){tab="Reports";draw()}
         val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(103,75,235),Color.rgb(37,133,235))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
@@ -86,7 +93,7 @@ class MainActivity : Activity() {
         c.addView(b,LinearLayout.LayoutParams(-1,dp(56)).apply{topMargin=dp(18)});return c
     }
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}
-    private fun reports(){header("Step reports","A simple view of your walking history.");body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps"));body.addView(space(8));body.addView(txt("Daily step totals are collected from your phone's built-in step-counter sensor during your scheduled tracking hours.",12f,muted,false))}
+    private fun reports(){header("Step reports","A simple view of your walking history.","‹"){tab="Walking";draw()};body.addView(section("Last 7 days","STEP COUNT"));body.addView(chart());body.addView(space(12));val total=(0..6).sumOf{TrackerPrefs.history(this,it)};body.addView(metric("◉","7-DAY TOTAL",String.format(Locale.getDefault(),"%,d steps",total),"Walking steps"));body.addView(space(8));body.addView(txt("Daily step totals are collected from your phone's built-in step-counter sensor during your scheduled tracking hours.",12f,muted,false))}
     private fun settings(){
         header("Settings","Choose when your phone counts your steps.")
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));c.addView(txt("Your phone continues counting steps in the background only during this time window.",12f,muted,false))
@@ -108,7 +115,15 @@ class MainActivity : Activity() {
         };c.addView(bars);return c
     }
     private fun pick(start:Boolean){val v=if(start)TrackerPrefs.startMinute(this)else TrackerPrefs.endMinute(this);TimePickerDialog(this,{_,h,m->if(start)TrackerPrefs.setStart(this,h*60+m)else TrackerPrefs.setEnd(this,h*60+m);ScheduleManager.apply(this,true);draw()},v/60,v%60,false).show()}
-    private fun header(title:String,sub:String){body.addView(txt("ACTIVITY TRACKER",10f,teal,true));body.addView(txt(title,29f,ink,true));body.addView(txt(sub,13f,muted,false))}
+    private fun header(title:String,sub:String,action:String?=null,onAction:(()->Unit)?=null){
+        val top=row()
+        top.addView(txt("ACTIVITY TRACKER",10f,teal,true),LinearLayout.LayoutParams(0,-2,1f))
+        if(action!=null&&onAction!=null){
+            val b=TextView(this).apply{text=action;textSize=22f;gravity=Gravity.CENTER;setTextColor(teal);background=shape(Color.WHITE,14);setOnClickListener{onAction()}}
+            top.addView(b,LinearLayout.LayoutParams(dp(44),dp(42)))
+        }
+        body.addView(top);body.addView(txt(title,29f,ink,true));body.addView(txt(sub,13f,muted,false))
+    }
     private fun section(a:String,b:String)=row().apply{addView(txt(a,17f,ink,true),LinearLayout.LayoutParams(0,-2,1f));addView(txt(b,9f,muted,true))}
     private fun metric(i:String,l:String,v:String,h:String)=card().apply{addView(txt(i,19f,teal,true));addView(txt(l,9f,muted,true));addView(txt(v,18f,ink,true));addView(txt(h,10f,muted,false))}
     private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true));addView(txt(b,11f,muted,false))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
