@@ -31,12 +31,12 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  init{orientation=VERTICAL;setBackgroundColor(Color.rgb(247,247,253));done.addAll(prefs.getStringSet("done",emptySet())?:emptySet());render()}
  private fun render(){
   removeAllViews()
-  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(12),dp(20),dp(12),dp(26))}
+  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(8),dp(20),dp(8),dp(26))}
   scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
   if(report)reportPage()else homePage()
  }
  private fun homePage(){
-  headingAction("My Habits","","report"){report=true;render()}
+  headingAction("My Habits"){report=true;render()}
   val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
   val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(18));background=gradient()}
   hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
@@ -55,21 +55,21 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   visible.forEach{item->
    val itemCard=card()
    val line=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
-   line.addView(categoryIcon(item.category),LayoutParams(dp(58),dp(58)).apply{rightMargin=dp(11)})
+   line.addView(categoryIcon(item.category),LayoutParams(dp(52),dp(52)).apply{rightMargin=dp(8)})
    val info=LinearLayout(host).apply{orientation=VERTICAL}
    info.addView(label(item.name,14f,ink,true))
    if(item.target.isNotBlank())info.addView(label(item.target,10f,muted,false))
    line.addView(info,LayoutParams(0,-2,1f))
    val isCompleted=isDone(item.id,date)
    val status=ImageView(host).apply{
-    setImageResource(if(isCompleted)android.R.drawable.checkbox_on_background else android.R.drawable.ic_menu_recent_history)
+    setImageResource(if(isCompleted)R.drawable.ic_status_done else R.drawable.ic_status_pending)
     imageTintList=ColorStateList.valueOf(if(isCompleted)green else blue)
     scaleType=ImageView.ScaleType.CENTER
     background=shape(if(isCompleted)Color.rgb(221,248,233) else Color.rgb(232,240,255),50)
     contentDescription=if(isCompleted)"Completed" else "Pending"
     setOnClickListener{toggle(item.id);render()}
    }
-   line.addView(status,LayoutParams(dp(52),dp(52)).apply{leftMargin=dp(4)})
+   line.addView(status,LayoutParams(dp(46),dp(46)).apply{leftMargin=dp(4)})
    val more=TextView(host).apply{
       text="⋮";textSize=25f;gravity=Gravity.CENTER;setTextColor(muted)
       setPadding(dp(7),0,dp(2),0);contentDescription="More activity options"
@@ -86,7 +86,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   
  }
  private fun reportPage(){
-  headingAction("Habit report","","back"){report=false;render()}
+  headingAction("Habit report")
   val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(4),dp(4),dp(4),dp(4))}
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
@@ -100,8 +100,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    col.addView(label(if(range==0)"Today" else SimpleDateFormat("EE",Locale.getDefault()).format(parse(dates[i])).take(1),9f,muted,true));bars.addView(col,LayoutParams(0,-2,1f))
   };chart.addView(bars);page.addView(chart)
   page.addView(space(12));val breakdown=card();breakdown.addView(label("Performance",15f,ink,true));metric(breakdown,"Completed",completed.toString(),green);metric(breakdown,"Pending",pending.toString(),blue);metric(breakdown,"Completion rate","$pct%",purple);metric(breakdown,"Days tracked",dates.size.toString(),ink);page.addView(breakdown)
-  page.addView(space(12));page.addView(action("Save PDF report",purple,white){savePdf(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
-  page.addView(space(8));page.addView(action("Share report",white,purple){share(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
+
  }
  private fun metric(c:LinearLayout,k:String,v:String,color:Int){val r=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(label(k,12f,muted,false),LayoutParams(0,-2,1f));r.addView(label(v,13f,color,true));c.addView(r)}
  private fun editDialog(old:HabitRow?){
@@ -194,29 +193,30 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   if(uri!=null){host.contentResolver.openOutputStream(uri)?.use{it.write(bytes)};Toast.makeText(host,"PDF saved to Downloads",Toast.LENGTH_LONG).show()}else Toast.makeText(host,"Unable to save PDF",Toast.LENGTH_LONG).show()
  }
  private fun share(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){val text=buildString{append("MY HABITS REPORT\n$pct% • $completed completed • $pending pending\n");items.forEach{append(it.name).append(": ").append(dates.count{d->isDone(it.id,d)}).append("/").append(dates.size).append(" days\n")}};host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share habit report"))}
- private fun headingAction(title:String,subtitle:String,icon:String,click:()->Unit){
+ private fun headingAction(title:String,click:()->Unit){
   val top=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
   top.addView(label(title,27f,ink,true),LayoutParams(0,-2,1f))
   val iconView=ImageView(host).apply{
-   setImageResource(if(icon=="report")android.R.drawable.ic_menu_report_image else android.R.drawable.ic_media_previous)
+   setImageResource(R.drawable.ic_report)
    imageTintList=ColorStateList.valueOf(purple)
    scaleType=ImageView.ScaleType.CENTER
-   background=shape(white,15)
+   contentDescription="Open habit report"
+   background=shape(Color.TRANSPARENT,12)
    setOnClickListener{click()}
   }
-  top.addView(iconView,LayoutParams(dp(48),dp(46)))
+  top.addView(iconView,LayoutParams(dp(36),dp(36)))
   page.addView(top);page.addView(space(13))
  }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
  private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,16);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
  private fun categoryStyle(category:String):Triple<Int,Int,Int> = when(category){
-  "Fitness"->Triple(android.R.drawable.ic_menu_directions,Color.rgb(221,249,236),green)
-  "Health"->Triple(android.R.drawable.ic_menu_info_details,Color.rgb(228,244,255),blue)
-  "Personal"->Triple(android.R.drawable.ic_menu_myplaces,Color.rgb(255,230,235),Color.rgb(230,79,105))
-  "Study"->Triple(android.R.drawable.ic_menu_edit,Color.rgb(232,227,255),purple)
-  "Work"->Triple(android.R.drawable.ic_menu_manage,Color.rgb(255,239,216),Color.rgb(240,139,55))
-  "Finance"->Triple(android.R.drawable.ic_menu_save,Color.rgb(255,239,216),Color.rgb(190,130,35))
-  else->Triple(android.R.drawable.ic_menu_view,Color.rgb(239,236,255),purple)
+  "Fitness"->Triple(R.drawable.ic_category_fitness,Color.rgb(221,249,236),green)
+  "Health"->Triple(R.drawable.ic_category_health,Color.rgb(228,244,255),blue)
+  "Personal"->Triple(R.drawable.ic_category_personal,Color.rgb(255,230,235),Color.rgb(230,79,105))
+  "Study"->Triple(R.drawable.ic_category_study,Color.rgb(232,227,255),purple)
+  "Work"->Triple(R.drawable.ic_category_work,Color.rgb(255,239,216),Color.rgb(240,139,55))
+  "Finance"->Triple(R.drawable.ic_category_finance,Color.rgb(255,239,216),Color.rgb(190,130,35))
+  else->Triple(R.drawable.ic_category_other,Color.rgb(239,236,255),purple)
  }
  private fun categoryIcon(category:String):View{
   val (res,bgColor,tint)=categoryStyle(category)
@@ -228,7 +228,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
  private fun label(t:String,s:Float,c:Int,b:Boolean)=TextView(host).apply{text=t;textSize=maxOf(s,12f);setTextColor(c);if(b)typeface=Typeface.DEFAULT_BOLD;includeFontPadding=false;setPadding(0,dp(4),0,dp(4))}
- private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(17),dp(16),dp(17),dp(15));background=GradientDrawable().apply{setColor(surface);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))}}
+ private fun card()=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(12),dp(11),dp(12),dp(10));background=GradientDrawable().apply{setColor(surface);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))}}
  private fun shape(color:Int,r:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
  private fun gradient()=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(23).toFloat()}
  private fun space(h:Int)=View(host).apply{layoutParams=LayoutParams(1,dp(h))}
