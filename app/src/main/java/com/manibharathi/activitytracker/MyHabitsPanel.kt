@@ -30,14 +30,10 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   removeAllViews()
   val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(24))}
   scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
-  val switcher=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),17);setPadding(dp(4),dp(4),dp(4),dp(4))}
-  switcher.addView(switchButton("My Habits",!report){report=false;render()},LayoutParams(0,dp(44),1f))
-  switcher.addView(switchButton("Report",report){report=true;render()},LayoutParams(0,dp(44),1f))
-  page.addView(switcher);page.addView(space(16))
   if(report)reportPage()else homePage()
  }
  private fun homePage(){
-  heading("My Habits","Plan your day. Build consistency.")
+  headingAction("My Habits","Plan your day. Build consistency.","▤"){report=true;render()}
   val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
   val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(18));background=gradient()}
   hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
@@ -69,7 +65,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   val insight=card();insight.addView(label("Daily snapshot",15f,ink,true));insight.addView(label("${items.size} total     $completed done     $pct% success",12f,purple,true));insight.addView(space(7));insight.addView(action("Open report  →",Color.rgb(239,236,255),purple){report=true;render()});page.addView(space(8));page.addView(insight)
  }
  private fun reportPage(){
-  heading("Habit report","Your consistency, measured simply.")
+  headingAction("Habit report","Your consistency, measured simply.","‹"){report=false;render()}
   val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(4),dp(4),dp(4),dp(4))}
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(42),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(42),1f));page.addView(seg);page.addView(space(13))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
@@ -113,7 +109,15 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   if(uri!=null){host.contentResolver.openOutputStream(uri)?.use{it.write(bytes)};Toast.makeText(host,"PDF saved to Downloads",Toast.LENGTH_LONG).show()}else Toast.makeText(host,"Unable to save PDF",Toast.LENGTH_LONG).show()
  }
  private fun share(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){val text=buildString{append("MY HABITS REPORT\n$pct% • $completed completed • $pending pending\n");items.forEach{append(it.name).append(": ").append(dates.count{d->isDone(it.id,d)}).append("/").append(dates.size).append(" days\n")}};host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share habit report"))}
- private fun heading(title:String,subtitle:String){page.addView(label("ACTIVITY TRACKER  /  HABITS",10f,purple,true));page.addView(label(title,27f,ink,true));page.addView(label(subtitle,12f,muted,false));page.addView(space(13))}
+ private fun headingAction(title:String,subtitle:String,icon:String,click:()->Unit){
+  val top=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
+  val brand=LinearLayout(host).apply{orientation=VERTICAL}
+  brand.addView(label("ACTIVITY TRACKER  /  HABITS",10f,purple,true))
+  brand.addView(label(title,27f,ink,true))
+  top.addView(brand,LayoutParams(0,-2,1f))
+  top.addView(action(icon,white,purple,click).apply{textSize=22f},LayoutParams(dp(48),dp(46)))
+  page.addView(top);page.addView(label(subtitle,12f,muted,false));page.addView(space(13))
+ }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
  private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,15);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=11f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
