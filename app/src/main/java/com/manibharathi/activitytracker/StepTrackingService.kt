@@ -17,6 +17,7 @@ import android.os.IBinder
 class StepTrackingService : Service(), SensorEventListener {
     private lateinit var sensorManager: SensorManager
     private var registered = false
+    private var activeSensorType = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -28,36 +29,61 @@ class StepTrackingService : Service(), SensorEventListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val permissionMissing = Build.VERSION.SDK_INT >= 29 &&
             checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
-        if (!TrackerPrefs.inWindow(this) || permissionMissing) {
+        if (permissionMissing) {
+            TrackerPrefs.setSensorStatus(this, "Activity recognition permission is not allowed")
             stopSelf()
             return START_NOT_STICKY
         }
+        if (!TrackerPrefs.inWindow(this)) {
+            TrackerPrefs.setSensorStatus(this, "Tracking is outside the selected time range")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (registered) return START_STICKY
         val counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-        if (counter == null) {
+        val detector = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+        val selected = counter ?: detector
+        if (selected == null) {
+            TrackerPrefs.setSensorStatus(this, "This phone does not provide a step counter sensor")
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!registered) registered = sensorManager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL)
+        activeSensorType = selected.type
+        registered = sensorManager.registerListener(this, selected, SensorManager.SENSOR_DELAY_UI)
+        TrackerPrefs.setSensorStatus(this, if (registered) "Step sensor is active" else "Could not start the step sensor")
+        if (!registered) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type != Sensor.TYPE_STEP_COUNTER || !TrackerPrefs.inWindow(this)) return
+        if (!TrackerPrefs.inWindow(this)) return
+        if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+            TrackerPrefs.addSteps(this, 1)
+            TrackerPrefs.setSensorStatus(this, "Step sensor is active")
+            return
+        }
+        if (event.sensor.type != Sensor.TYPE_STEP_COUNTER) return
         val total = event.values.firstOrNull() ?: return
         val last = TrackerPrefs.lastTotal(this)
         if (last < 0f || total < last) {
             TrackerPrefs.saveTotal(this, total)
+            TrackerPrefs.setSensorStatus(this, "Step sensor is active")
             return
         }
         val delta = (total - last).toInt()
         if (delta > 0) TrackerPrefs.addSteps(this, delta)
         TrackerPrefs.saveTotal(this, total)
+        TrackerPrefs.setSensorStatus(this, "Step sensor is active")
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     override fun onDestroy() {
         if (registered) sensorManager.unregisterListener(this)
         registered = false
+        activeSensorType = -1
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
@@ -71,7 +97,7 @@ class StepTrackingService : Service(), SensorEventListener {
     private fun notification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "step_tracking") else Notification.Builder(this)
         return builder.setContentTitle("Activity Tracker")
-            .setContentText("Counting steps only during your scheduled hours")
+            .setContentText("Tracking steps during your selected hours")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true).build()
     }
