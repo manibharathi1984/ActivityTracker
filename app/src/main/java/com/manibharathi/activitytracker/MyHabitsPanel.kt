@@ -90,7 +90,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(5),dp(5),dp(5),dp(5))}
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(46),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(46),1f));page.addView(seg);page.addView(space(20))
   val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
-  val summary=card().apply{setPadding(dp(22),dp(22),dp(22),dp(22))}
+  val summary=card().apply{setPadding(dp(24),dp(28),dp(24),dp(28));minimumHeight=dp(230);gravity=Gravity.CENTER_VERTICAL}
   summary.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{
    cornerRadius=dp(22).toFloat()
   }
@@ -112,17 +112,6 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    orientation=VERTICAL
    setPadding(dp(20),dp(10),dp(20),dp(4))
   }
-  val emblem=FrameLayout(host).apply{background=shape(Color.rgb(239,236,255),50)}
-  val emblemImage=ImageView(host).apply{imageTintList=ColorStateList.valueOf(purple);scaleType=ImageView.ScaleType.CENTER_INSIDE}
-  fun updateCategoryEmblem(value:String){
-   val (res,bgColor,tint)=categoryStyle(value)
-   emblem.background=shape(bgColor,50)
-   emblemImage.setImageResource(res)
-   emblemImage.imageTintList=ColorStateList.valueOf(tint)
-  }
-  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(80),dp(80),Gravity.CENTER))
-  updateCategoryEmblem(old?.category?: "Fitness")
-  form.addView(emblem,LayoutParams(dp(96),dp(96)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
   fun field(hintText:String,value:String)=EditText(host).apply{
    hint=hintText;setText(value);textSize=14f
    setSingleLine(true)
@@ -141,10 +130,6 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    background=shape(Color.rgb(247,247,253),14)
   }
   form.addView(category,LayoutParams(-1,dp(48)).apply{bottomMargin=dp(10)})
-  category.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
-   override fun onNothingSelected(parent:AdapterView<*>?){}
-   override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){updateCategoryEmblem(categories[position])}
-  }
   fieldLabel("Target / Goal")
   val target=field("e.g. 30 min",old?.target?:"")
   form.addView(target,LayoutParams(-1,dp(50)).apply{bottomMargin=dp(10)})
