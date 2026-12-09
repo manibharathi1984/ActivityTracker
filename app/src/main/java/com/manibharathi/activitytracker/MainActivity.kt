@@ -185,7 +185,8 @@ class MainActivity : Activity() {
         val c=card();c.addView(txt("WALKING TRACKING SCHEDULE",10f,teal,true));c.addView(txt("Screen-off tracking",18f,ink,true));
         c.addView(setting("Start time",TrackerPrefs.formatMinute(TrackerPrefs.startMinute(this))){pick(true)})
         c.addView(setting("End time",TrackerPrefs.formatMinute(TrackerPrefs.endMinute(this))){pick(false)})
-        c.addView(setting("Tracking enabled",if(TrackerPrefs.enabled(this))"On" else "Off"){TrackerPrefs.setEnabled(this,!TrackerPrefs.enabled(this));ScheduleManager.apply(this,true);draw()})
+        c.addView(trackingEnabledControl())
+        c.addView(txt("When enabled, steps are counted only between the start and end times. Tracking stays OFF outside this schedule.",11f,muted,false))
         body.addView(c);body.addView(space(12))
         val refreshCard=card();refreshCard.addView(txt("AUTO REFRESH",10f,teal,true));refreshCard.addView(txt("Walking step display",17f,ink,true));
         val refreshRow=row();refreshRow.addView(txt("Refresh interval",13f,ink,true),LinearLayout.LayoutParams(0,dp(44),1f))
@@ -277,7 +278,30 @@ class MainActivity : Activity() {
         }
         addView(details,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)})
     }
-    private fun setting(a:String,b:String,click:()->Unit)=row().apply{val q=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a,14f,ink,true))};addView(q,LinearLayout.LayoutParams(0,-2,1f));addView(txt("›",22f,teal,true));setPadding(0,dp(13),0,dp(13));setOnClickListener{click()}}
+    private fun trackingEnabledControl():View = row().apply {
+        val labels = LinearLayout(this@MainActivity).apply {
+            orientation = 1
+            addView(txt("Tracking enabled",14f,ink,true))
+            addView(txt("Master switch for the scheduled tracking hours",10f,muted,false))
+        }
+        addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+        val toggle = Switch(this@MainActivity).apply {
+            isChecked = TrackerPrefs.enabled(this@MainActivity)
+            setOnCheckedChangeListener { _, checked ->
+                TrackerPrefs.setEnabled(this@MainActivity, checked)
+                ScheduleManager.apply(this@MainActivity, true)
+                draw()
+            }
+        }
+        addView(toggle)
+        setPadding(0,dp(12),0,dp(12))
+    }
+    private fun setting(a:String,b:String,click:()->Unit)=row().apply{
+        addView(txt(a,14f,ink,true),LinearLayout.LayoutParams(0,-2,1f))
+        addView(txt(b,14f,teal,true).apply{gravity=Gravity.CENTER_VERTICAL})
+        setPadding(0,dp(13),0,dp(13))
+        setOnClickListener{click()}
+    }
     private fun pill(s:String,selected:Boolean,click:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(if(selected)Color.WHITE else ink);background=shape(if(selected)teal else Color.WHITE,14);setOnClickListener{click()}}
     private fun actionButton(s:String,click:()->Unit){val b=Button(this).apply{text=s;textSize=13f;isAllCaps=false;setTextColor(teal);background=shape(Color.WHITE,14);stateListAnimator=null;elevation=0f;translationZ=0f;foreground=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);backgroundTintList=null;setOnClickListener{click()}};body.addView(b,lp())}
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(18));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(232,237,250))};elevation=0f}
