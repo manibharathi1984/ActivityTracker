@@ -31,7 +31,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  init{orientation=VERTICAL;setBackgroundColor(Color.rgb(247,247,253));done.addAll(prefs.getStringSet("done",emptySet())?:emptySet());render()}
  private fun render(){
   removeAllViews()
-  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(18),dp(20),dp(18),dp(26))}
+  val scroll=ScrollView(host);page=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(12),dp(20),dp(12),dp(26))}
   scroll.addView(page);addView(scroll,LayoutParams(-1,-1))
   if(report)reportPage()else homePage()
  }
@@ -55,15 +55,21 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   visible.forEach{item->
    val itemCard=card()
    val line=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL}
-   line.addView(categoryIcon(item.category),LayoutParams(dp(48),dp(48)).apply{rightMargin=dp(11)})
+   line.addView(categoryIcon(item.category),LayoutParams(dp(58),dp(58)).apply{rightMargin=dp(11)})
    val info=LinearLayout(host).apply{orientation=VERTICAL}
    info.addView(label(item.name,14f,ink,true))
    if(item.target.isNotBlank())info.addView(label(item.target,10f,muted,false))
    line.addView(info,LayoutParams(0,-2,1f))
    val isCompleted=isDone(item.id,date)
-   line.addView(action(if(isCompleted)"✓ Done" else "◷ Pending",
-      if(isCompleted)Color.rgb(221,248,233) else Color.rgb(232,240,255),
-      if(isCompleted)green else blue){toggle(item.id);render()})
+   val status=ImageView(host).apply{
+    setImageResource(if(isCompleted)android.R.drawable.checkbox_on_background else android.R.drawable.ic_menu_recent_history)
+    imageTintList=ColorStateList.valueOf(if(isCompleted)green else blue)
+    scaleType=ImageView.ScaleType.CENTER
+    background=shape(if(isCompleted)Color.rgb(221,248,233) else Color.rgb(232,240,255),50)
+    contentDescription=if(isCompleted)"Completed" else "Pending"
+    setOnClickListener{toggle(item.id);render()}
+   }
+   line.addView(status,LayoutParams(dp(52),dp(52)).apply{leftMargin=dp(4)})
    val more=TextView(host).apply{
       text="⋮";textSize=25f;gravity=Gravity.CENTER;setTextColor(muted)
       setPadding(dp(7),0,dp(2),0);contentDescription="More activity options"
@@ -103,12 +109,16 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    orientation=VERTICAL
    setPadding(dp(20),dp(10),dp(20),dp(4))
   }
-  val emblem=FrameLayout(host).apply{
-   background=shape(Color.rgb(221,247,245),50)
-   addView(categoryIcon(old?.category?: "Fitness").apply{
-    setPadding(dp(18),dp(18),dp(18),dp(18))
-   },FrameLayout.LayoutParams(dp(82),dp(82),Gravity.CENTER))
+  val emblem=FrameLayout(host).apply{background=shape(Color.rgb(239,236,255),50)}
+  val emblemImage=ImageView(host).apply{imageTintList=ColorStateList.valueOf(purple);scaleType=ImageView.ScaleType.CENTER_INSIDE}
+  fun updateCategoryEmblem(value:String){
+   val (res,bgColor,tint)=categoryStyle(value)
+   emblem.background=shape(bgColor,50)
+   emblemImage.setImageResource(res)
+   emblemImage.imageTintList=ColorStateList.valueOf(tint)
   }
+  emblem.addView(emblemImage,FrameLayout.LayoutParams(dp(54),dp(54),Gravity.CENTER))
+  updateCategoryEmblem(old?.category?: "Fitness")
   form.addView(emblem,LayoutParams(dp(86),dp(86)).apply{gravity=Gravity.CENTER;bottomMargin=dp(14)})
   fun field(hintText:String,value:String)=EditText(host).apply{
    hint=hintText;setText(value);textSize=14f
@@ -128,6 +138,10 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    background=shape(Color.rgb(247,247,253),14)
   }
   form.addView(category,LayoutParams(-1,dp(48)).apply{bottomMargin=dp(10)})
+  category.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+   override fun onNothingSelected(parent:AdapterView<*>?){}
+   override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){updateCategoryEmblem(categories[position])}
+  }
   fieldLabel("Target / Goal")
   val target=field("e.g. 30 min",old?.target?:"")
   form.addView(target,LayoutParams(-1,dp(50)).apply{bottomMargin=dp(10)})
@@ -195,24 +209,21 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun switchButton(t:String,selected:Boolean,click:()->Unit)=action(t,if(selected)white else Color.TRANSPARENT,if(selected)purple else muted,click)
  private fun action(t:String,bg:Int,fg:Int,click:()->Unit)=TextView(host).apply{text=t;textSize=14f;gravity=Gravity.CENTER;setTextColor(fg);typeface=Typeface.DEFAULT_BOLD;background=shape(bg,16);setPadding(dp(9),dp(8),dp(9),dp(8));setOnClickListener{click()}}
+ private fun categoryStyle(category:String):Triple<Int,Int,Int> = when(category){
+  "Fitness"->Triple(android.R.drawable.ic_menu_directions,Color.rgb(221,249,236),green)
+  "Health"->Triple(android.R.drawable.ic_menu_info_details,Color.rgb(228,244,255),blue)
+  "Personal"->Triple(android.R.drawable.ic_menu_myplaces,Color.rgb(255,230,235),Color.rgb(230,79,105))
+  "Study"->Triple(android.R.drawable.ic_menu_edit,Color.rgb(232,227,255),purple)
+  "Work"->Triple(android.R.drawable.ic_menu_manage,Color.rgb(255,239,216),Color.rgb(240,139,55))
+  "Finance"->Triple(android.R.drawable.ic_menu_save,Color.rgb(255,239,216),Color.rgb(190,130,35))
+  else->Triple(android.R.drawable.ic_menu_view,Color.rgb(239,236,255),purple)
+ }
  private fun categoryIcon(category:String):View{
-  val (res,bgColor,tint)=when(category){
-   "Fitness"->Triple(android.R.drawable.ic_menu_directions,Color.rgb(221,249,236),green)
-   "Health"->Triple(android.R.drawable.ic_menu_info_details,Color.rgb(228,244,255),blue)
-   "Personal"->Triple(android.R.drawable.ic_menu_myplaces,Color.rgb(255,230,235),Color.rgb(230,79,105))
-   "Study"->Triple(android.R.drawable.ic_menu_edit,Color.rgb(232,227,255),purple)
-   "Work"->Triple(android.R.drawable.ic_menu_manage,Color.rgb(255,239,216),Color.rgb(240,139,55))
-   "Finance"->Triple(android.R.drawable.ic_menu_save,Color.rgb(255,239,216),Color.rgb(190,130,35))
-   else->Triple(android.R.drawable.ic_menu_view,Color.rgb(239,236,255),purple)
-  }
+  val (res,bgColor,tint)=categoryStyle(category)
   return FrameLayout(host).apply{
    background=shape(bgColor,50)
-   val image=ImageView(host).apply{
-    setImageResource(res)
-    imageTintList=ColorStateList.valueOf(tint)
-    scaleType=ImageView.ScaleType.FIT_CENTER
-   }
-   addView(image,FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER))
+   val image=ImageView(host).apply{setImageResource(res);imageTintList=ColorStateList.valueOf(tint);scaleType=ImageView.ScaleType.CENTER_INSIDE}
+   addView(image,FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER))
   }
  }
  private fun textAction(t:String,click:()->Unit)=TextView(host).apply{text=t;textSize=12f;setTextColor(purple);setPadding(dp(10),dp(8),dp(10),dp(5));setOnClickListener{click()}}
