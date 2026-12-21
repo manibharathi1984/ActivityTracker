@@ -84,7 +84,7 @@ class MainActivity : Activity() {
     private fun walking(){
         header("Walking","", null,true)
         body.addView(stepTrackingStatus())
-        val steps=TrackerPrefs.steps(this);val distance=steps*0.75/1000.0;val calories=steps*0.04;val goal=TrackerPrefs.goal(this).coerceAtLeast(1);val pct=(steps*100/goal).coerceAtMost(100);val remaining=(goal-steps).coerceAtLeast(0)
+        val steps=TrackerPrefs.steps(this);val distance=steps*Body.stride(this)/1000.0;val calories=distance*Body.weight(this)*0.75;val goal=TrackerPrefs.goal(this).coerceAtLeast(1);val pct=(steps*100/goal).coerceAtMost(100);val remaining=(goal-steps).coerceAtLeast(0)
         val hero=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(23),dp(22),dp(22));background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{cornerRadius=dp(25).toFloat()}}
         hero.addView(txt("TODAY'S TOTAL STEPS",11f,Color.rgb(230,226,255),true))
         hero.addView(txt(String.format(Locale.getDefault(),"%,d",steps),48f,Color.WHITE,true))
@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         extra.addView(metric("◷","ACTIVE TIME",String.format(Locale.getDefault(),"~%d min",steps/100),""),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
         body.addView(extra)
         body.addView(space(18))
-        body.addView(section("Last 7 days",""));body.addView(chart())
+        body.addView(section("Last 7 days",""));body.addView(chart());body.addView(space(8));actionButton("View a past day"){pastDay()}
         body.addView(space(12))
         
     }
@@ -193,8 +193,43 @@ class MainActivity : Activity() {
         val seconds=TextView(this).apply{text=TrackerPrefs.autoRefreshSeconds(this@MainActivity).toString()+" sec";textSize=14f;setTextColor(teal);gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)}
         val minus=Button(this).apply{text="−";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)-5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
         val plus=Button(this).apply{text="+";textSize=20f;isAllCaps=false;setTextColor(teal);background=shape(Color.rgb(239,235,255),12);setOnClickListener{TrackerPrefs.setAutoRefreshSeconds(this@MainActivity,TrackerPrefs.autoRefreshSeconds(this@MainActivity)+5);refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this@MainActivity)*1000L);draw()}}
-        refreshRow.addView(minus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(5)});refreshRow.addView(seconds,LinearLayout.LayoutParams(dp(65),dp(42)));refreshRow.addView(plus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{leftMargin=dp(5)});refreshCard.addView(refreshRow);refreshCard.addView(txt("Choose from 5 to 300 seconds. Default: 10 seconds.",10f,muted,false));body.addView(refreshCard);body.addView(space(12))
+        refreshRow.addView(minus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{rightMargin=dp(5)});refreshRow.addView(seconds,LinearLayout.LayoutParams(dp(65),dp(42)));refreshRow.addView(plus,LinearLayout.LayoutParams(dp(44),dp(42)).apply{leftMargin=dp(5)});refreshCard.addView(refreshRow);refreshCard.addView(txt("Choose from 5 to 300 seconds. Default: 10 seconds.",10f,muted,false));body.addView(refreshCard);body.addView(space(12));extraSettings()
         
+    }
+    private fun extraSettings(){
+        actionButton("Height & Weight"){bodyDialog()};body.addView(space(8))
+        actionButton("Backup data"){createFile(21,"activity-backup.json","application/json")};body.addView(space(8))
+        actionButton("Restore data"){startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),22)};body.addView(space(8))
+        actionButton("Export CSV"){createFile(23,"activity.csv","text/csv")}
+    }
+    private fun createFile(code:Int,name:String,type:String){startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,name),code)}
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        val uri=data?.data?:return
+        if(resultCode!=RESULT_OK)return
+        fun done(ok:Boolean){Toast.makeText(this,if(ok)"Done" else "Failed",Toast.LENGTH_LONG).show()}
+        if(requestCode==22){
+            AlertDialog.Builder(this).setTitle("Restore data?").setMessage("Current data will be replaced.").setNegativeButton("Cancel",null).setPositiveButton("Restore"){_,_->
+                done(runCatching{Backup.restore(this,contentResolver.openInputStream(uri)!!.bufferedReader().use{it.readText()});ScheduleManager.apply(this,true)}.isSuccess);draw()
+            }.show()
+        }else if(requestCode==21||requestCode==23){
+            done(runCatching{val text=if(requestCode==21)Backup.export(this) else Backup.csv(this);contentResolver.openOutputStream(uri)!!.use{it.write(text.toByteArray())}}.isSuccess)
+        }
+    }
+    private fun bodyDialog(){
+        fun field(h:String,v:Int)=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;hint=h;if(v>0)setText(v.toString())}
+        val h=field("Height (cm)",Body.height(this));val w=field("Weight (kg)",Body.weight(this))
+        val box=LinearLayout(this).apply{orientation=1;addView(h);addView(w)}
+        AlertDialog.Builder(this).setTitle("Height & Weight").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->Body.save(this,h.text.toString().toIntOrNull()?:0,w.text.toString().toIntOrNull()?:70);draw()}.show()
+    }
+    private fun pastDay(){
+        val now=Calendar.getInstance()
+        DatePickerDialog(this,{_,y,m,d->
+            val key=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d)
+            val s=getSharedPreferences("activity_tracker",0).getInt("history_"+key,0)
+            AlertDialog.Builder(this).setTitle(key).setMessage("$s steps\n"+String.format(Locale.getDefault(),"%.2f km",s*Body.stride(this)/1000.0)).setPositiveButton("OK",null).show()
+        },now.get(Calendar.YEAR),now.get(Calendar.MONTH),now.get(Calendar.DAY_OF_MONTH)).show()
     }
     private fun chart():View{
         val c=card();val values=(6 downTo 0).map{TrackerPrefs.history(this,it)};val peak=max(1,values.maxOrNull()?:1);val bars=row().apply{gravity=Gravity.BOTTOM;setPadding(0,dp(8),0,dp(4))}

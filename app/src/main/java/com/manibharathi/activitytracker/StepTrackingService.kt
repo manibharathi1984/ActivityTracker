@@ -65,7 +65,7 @@ class StepTrackingService : Service(), SensorEventListener {
             return
         }
         if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
-            TrackerPrefs.addSteps(this, 1)
+            TrackerPrefs.addSteps(this, 1); refreshNotification()
             TrackerPrefs.setSensorStatus(this, "Step sensor is active")
             return
         }
@@ -78,7 +78,7 @@ class StepTrackingService : Service(), SensorEventListener {
             return
         }
         val delta = (total - last).toInt()
-        if (delta > 0) TrackerPrefs.addSteps(this, delta)
+        if (delta > 0) { TrackerPrefs.addSteps(this, delta); refreshNotification() }
         TrackerPrefs.saveTotal(this, total)
         TrackerPrefs.setSensorStatus(this, "Step sensor is active")
     }
@@ -92,6 +92,9 @@ class StepTrackingService : Service(), SensorEventListener {
     }
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun refreshNotification() {
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(71, notification())
+    }
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel("step_tracking", "Step tracking", NotificationManager.IMPORTANCE_LOW)
@@ -101,7 +104,7 @@ class StepTrackingService : Service(), SensorEventListener {
     private fun notification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "step_tracking") else Notification.Builder(this)
         return builder.setContentTitle("Activity Tracker")
-            .setContentText("Tracking steps during your selected hours")
+            .setContentText("Today: ${TrackerPrefs.steps(this)} steps").setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true).build()
     }

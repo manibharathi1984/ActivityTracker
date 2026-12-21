@@ -59,6 +59,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    val info=LinearLayout(host).apply{orientation=VERTICAL}
    info.addView(label(item.name,14f,ink,true))
    if(item.target.isNotBlank())info.addView(label(item.target,10f,muted,false))
+   info.addView(label("Streak: ${habitStreak(item.id)} days",10f,green,false))
    line.addView(info,LayoutParams(0,-2,1f))
    val isCompleted=isDone(item.id,date)
    val status=ImageView(host).apply{
@@ -76,6 +77,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    }
    line.addView(more,LayoutParams(dp(38),dp(44)))
    more.setOnClickListener{val menu=PopupMenu(host,more)
+      menu.menu.add("Move Up").setOnMenuItemClickListener{moveUp(item.id);true}
       menu.menu.add("Edit Activity").setOnMenuItemClickListener{editDialog(item);true}
       menu.menu.add("Delete Activity").setOnMenuItemClickListener{confirmDelete(item);true}
       menu.show()
@@ -104,6 +106,8 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    col.addView(label(if(range==0)"Today" else SimpleDateFormat("EE",Locale.getDefault()).format(parse(dates[i])).take(1),9f,muted,true));bars.addView(col,LayoutParams(0,-2,1f))
   };chart.addView(bars);page.addView(chart)
   page.addView(space(18));val breakdown=card().apply{setPadding(dp(20),dp(20),dp(20),dp(20))};breakdown.addView(label("Performance",16f,ink,true));page.addView(space(6));metric(breakdown,"Completed",completed.toString(),green);page.addView(space(7));metric(breakdown,"Pending",pending.toString(),blue);page.addView(space(7));metric(breakdown,"Completion rate","$pct%",purple);page.addView(space(7));metric(breakdown,"Days tracked",dates.size.toString(),ink);page.addView(breakdown)
+  page.addView(space(12));page.addView(action("Save PDF",purple,white){savePdf(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
+  page.addView(space(8));page.addView(action("Share report",white,purple){share(items,dates,pct,completed,pending)},LayoutParams(-1,dp(48)))
 
  }
  private fun metric(c:LinearLayout,k:String,v:String,color:Int){val r=LinearLayout(host).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(label(k,12f,muted,false),LayoutParams(0,-2,1f));r.addView(label(v,13f,color,true));c.addView(r)}
@@ -188,6 +192,8 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  private fun isDone(id:Long,d:String)=done.contains("$id|$d")
  private fun load():List<HabitRow>{val raw=prefs.getString("items",null)?:return emptyList();return runCatching{val a=org.json.JSONArray(raw);(0 until a.length()).map{val o=a.getJSONObject(it);HabitRow(o.getLong("id"),o.getString("name"),o.getString("category"),o.optString("target"),o.optString("frequency","Daily"))}}.getOrDefault(emptyList())}
  private fun save(list:List<HabitRow>){val a=org.json.JSONArray();list.forEach{val o=org.json.JSONObject();o.put("id",it.id);o.put("name",it.name);o.put("category",it.category);o.put("target",it.target);o.put("frequency",it.frequency);a.put(o)};prefs.edit().putString("items",a.toString()).apply()}
+ private fun habitStreak(id:Long):Int{val c=Calendar.getInstance();val f=SimpleDateFormat("yyyy-MM-dd",Locale.US);if(!isDone(id,f.format(c.time)))c.add(Calendar.DAY_OF_YEAR,-1);var n=0;while(isDone(id,f.format(c.time))){n++;c.add(Calendar.DAY_OF_YEAR,-1)};return n}
+ private fun moveUp(id:Long){val all=load().toMutableList();val i=all.indexOfFirst{it.id==id};if(i>0){Collections.swap(all,i,i-1);save(all);render()}}
  private fun streak():Int{var n=0;val c=Calendar.getInstance();while(n<366){val d=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.time);if(done.any{it.endsWith("|$d")}){n++;c.add(Calendar.DAY_OF_YEAR,-1)}else break};return n}
  private fun rangeDates():List<String> = if(range==0)listOf(today()) else (6 downTo 0).map{o->Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,-o)}.let{SimpleDateFormat("yyyy-MM-dd",Locale.US).format(it.time)}}
  private fun savePdf(items:List<HabitRow>,dates:List<String>,pct:Int,completed:Int,pending:Int){
