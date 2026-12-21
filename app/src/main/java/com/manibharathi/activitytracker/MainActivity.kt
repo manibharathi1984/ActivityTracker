@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         extra.addView(metric("◷","ACTIVE TIME",String.format(Locale.getDefault(),"~%d min",steps/100),""),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
         body.addView(extra)
         body.addView(space(18))
-        body.addView(section("Last 7 days",""));body.addView(chart());body.addView(space(8));actionButton("View a past day"){pastDay()}
+        body.addView(section("Last 7 days",""));body.addView(chart());body.addView(space(8));actionButton("View a past day"){pastDay()};body.addView(space(8));actionButton("Walk session"){More.walk(this)};body.addView(space(8));actionButton("Monthly report"){More.monthly(this)};body.addView(space(8));actionButton("Water tracker"){More.water(this)};body.addView(space(8));actionButton("Badges"){More.badges(this)}
         body.addView(space(12))
         
     }
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             val c=card();c.addView(txt("CHILD TAP",10f,teal,true));c.addView(txt(child.toString(),40f,ink,true));c.addView(txt("$child / $target taps towards the next parent count",12f,muted,false))
             val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=target;this.progress=child;progressTintList=android.content.res.ColorStateList.valueOf(teal)}
             c.addView(progress,LinearLayout.LayoutParams(-1,dp(7)).apply{topMargin=dp(12);bottomMargin=dp(12)})
-            val tap=Button(this).apply{text="CHILD TAP  +1";textSize=15f;setTextColor(Color.WHITE);isAllCaps=false;background=shape(teal,16);setPadding(dp(8),dp(13),dp(8),dp(13));setOnClickListener{val next=child+1;if(next>=target)taps.edit().putInt("child",0).putInt("parent",parent+1).apply()else taps.edit().putInt("child",next).apply();draw()}}
+            val tap=Button(this).apply{text="CHILD TAP  +1";textSize=15f;setTextColor(Color.WHITE);isAllCaps=false;background=shape(teal,16);setPadding(dp(8),dp(13),dp(8),dp(13));setOnClickListener{it.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);val next=child+1;if(next>=target)taps.edit().putInt("child",0).putInt("parent",parent+1).apply()else taps.edit().putInt("child",next).apply();draw()}}
             c.addView(tap,lp());c.addView(setting("Child target",target.toString()+" taps"){targetPicker()});body.addView(c)
             body.addView(space(12));actionButton("Reset Child Count"){taps.edit().putInt("child",0).apply();draw()}
             body.addView(space(8));actionButton("Reset All TAP Counts"){AlertDialog.Builder(this).setTitle("Reset all TAP counts?").setMessage("This resets Single, Parent and Child counts.").setNegativeButton("Cancel",null).setPositiveButton("Reset"){_,_->taps.edit().putInt("single",0).putInt("parent",0).putInt("child",0).apply();draw()}.show()}
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
     }
     private fun counterCard(title:String,value:String,subtitle:String,onTap:()->Unit):View{
         val c=card();c.gravity=Gravity.CENTER_HORIZONTAL;c.addView(txt(title,11f,teal,true));c.addView(txt(value,54f,ink,true));c.addView(txt(subtitle,12f,muted,false))
-        val b=Button(this).apply{text="TAP  +1";textSize=16f;setTextColor(Color.WHITE);isAllCaps=false;background=shape(teal,17);setPadding(dp(25),dp(13),dp(25),dp(13));setOnClickListener{onTap()}}
+        val b=Button(this).apply{text="TAP  +1";textSize=16f;setTextColor(Color.WHITE);isAllCaps=false;background=shape(teal,17);setPadding(dp(25),dp(13),dp(25),dp(13));setOnClickListener{v->v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);onTap()}}
         c.addView(b,LinearLayout.LayoutParams(-1,dp(56)).apply{topMargin=dp(18)});return c
     }
     private fun targetPicker(){val v=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(taps.getInt("target",10).toString());hint="Enter target number"};AlertDialog.Builder(this).setTitle("Child tap target").setMessage("Parent count increases each time the child count reaches this number.").setView(v).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val n=v.text.toString().toIntOrNull()?:10;if(n>0)taps.edit().putInt("target",n).putInt("child",0).apply();draw()}.show()}

@@ -77,6 +77,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    }
    line.addView(more,LayoutParams(dp(38),dp(44)))
    more.setOnClickListener{val menu=PopupMenu(host,more)
+      menu.menu.add("Note").setOnMenuItemClickListener{More.note(host,item.id,date);true}
       menu.menu.add("Move Up").setOnMenuItemClickListener{moveUp(item.id);true}
       menu.menu.add("Edit Activity").setOnMenuItemClickListener{editDialog(item);true}
       menu.menu.add("Delete Activity").setOnMenuItemClickListener{confirmDelete(item);true}
