@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=Color.WHITE;if(Build.VERSION.SDK_INT>=23)window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;ask();ScheduleManager.apply(this);draw()}
     @Deprecated("Deprecated in Android")
     override fun onBackPressed(){if(tab!="Walking"){tab="Walking";tapPage="Single Tap";draw()}else super.onBackPressed()}
-    override fun onResume(){super.onResume();ScheduleManager.apply(this);if(::body.isInitialized)draw();refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this)*1000L)}
+    override fun onResume(){super.onResume();Plus.schedule(this);ScheduleManager.apply(this);if(::body.isInitialized)draw();refreshHandler.removeCallbacks(autoRefreshTask);refreshHandler.postDelayed(autoRefreshTask,TrackerPrefs.autoRefreshSeconds(this)*1000L)}
     override fun onPause(){refreshHandler.removeCallbacks(autoRefreshTask);super.onPause()}
     private fun ask(){val a=mutableListOf<String>();if(Build.VERSION.SDK_INT>=29&&checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.ACTIVITY_RECOGNITION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)a.add(Manifest.permission.POST_NOTIFICATIONS);if(a.isNotEmpty())requestPermissions(a.toTypedArray(),7)}
     override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==7){ScheduleManager.apply(this);draw()}}
@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         extra.addView(metric("◷","ACTIVE TIME",String.format(Locale.getDefault(),"~%d min",steps/100),""),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(6)})
         body.addView(extra)
         body.addView(space(18))
-        body.addView(section("Last 7 days",""));body.addView(chart());body.addView(space(8));actionButton("View a past day"){pastDay()};body.addView(space(8));actionButton("Walk session"){More.walk(this)};body.addView(space(8));actionButton("Monthly report"){More.monthly(this)};body.addView(space(8));actionButton("Water tracker"){More.water(this)};body.addView(space(8));actionButton("Badges"){More.badges(this)}
+        body.addView(section("Last 7 days",""));body.addView(chart());body.addView(space(8));actionButton("View a past day"){pastDay()};body.addView(space(8));actionButton("Walk session"){More.walk(this)};body.addView(space(8));actionButton("Monthly report"){More.monthly(this)};body.addView(space(8));actionButton("Water tracker"){More.water(this)};body.addView(space(8));actionButton("Badges"){More.badges(this)};body.addView(space(8));actionButton("Today dashboard"){Plus.dashboard(this)};body.addView(space(8));actionButton("Inactivity alert on/off"){Plus.toggleIdle(this)}
         body.addView(space(12))
         
     }

@@ -130,6 +130,7 @@ class ScheduleReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        Plus.schedule(context)
         ScheduleManager.apply(context)
     }
 }

@@ -77,6 +77,10 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
    }
    line.addView(more,LayoutParams(dp(38),dp(44)))
    more.setOnClickListener{val menu=PopupMenu(host,more)
+      menu.menu.add("Reminder").setOnMenuItemClickListener{Plus.reminder(host,item.id);true}
+      menu.menu.add("Count").setOnMenuItemClickListener{Plus.count(host,item.id,date,item.target){markDone(item.id)};true}
+      menu.menu.add("Timer").setOnMenuItemClickListener{Plus.timer(host,item.target){markDone(item.id)};true}
+      menu.menu.add("Skip this day").setOnMenuItemClickListener{Plus.skip(host,item.id,date);render();true}
       menu.menu.add("Note").setOnMenuItemClickListener{More.note(host,item.id,date);true}
       menu.menu.add("Move Up").setOnMenuItemClickListener{moveUp(item.id);true}
       menu.menu.add("Edit Activity").setOnMenuItemClickListener{editDialog(item);true}
@@ -193,7 +197,8 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  private fun isDone(id:Long,d:String)=done.contains("$id|$d")
  private fun load():List<HabitRow>{val raw=prefs.getString("items",null)?:return emptyList();return runCatching{val a=org.json.JSONArray(raw);(0 until a.length()).map{val o=a.getJSONObject(it);HabitRow(o.getLong("id"),o.getString("name"),o.getString("category"),o.optString("target"),o.optString("frequency","Daily"))}}.getOrDefault(emptyList())}
  private fun save(list:List<HabitRow>){val a=org.json.JSONArray();list.forEach{val o=org.json.JSONObject();o.put("id",it.id);o.put("name",it.name);o.put("category",it.category);o.put("target",it.target);o.put("frequency",it.frequency);a.put(o)};prefs.edit().putString("items",a.toString()).apply()}
- private fun habitStreak(id:Long):Int{val c=Calendar.getInstance();val f=SimpleDateFormat("yyyy-MM-dd",Locale.US);if(!isDone(id,f.format(c.time)))c.add(Calendar.DAY_OF_YEAR,-1);var n=0;while(isDone(id,f.format(c.time))){n++;c.add(Calendar.DAY_OF_YEAR,-1)};return n}
+ private fun habitStreak(id:Long):Int{val c=Calendar.getInstance();val f=SimpleDateFormat("yyyy-MM-dd",Locale.US);if(!isDone(id,f.format(c.time)))c.add(Calendar.DAY_OF_YEAR,-1);var n=0;while(isDone(id,f.format(c.time))||Plus.skipped(host,id,f.format(c.time))){if(isDone(id,f.format(c.time)))n++;c.add(Calendar.DAY_OF_YEAR,-1)};return n}
+ private fun markDone(id:Long){if(done.add("$id|$date"))persistDone();render()}
  private fun moveUp(id:Long){val all=load().toMutableList();val i=all.indexOfFirst{it.id==id};if(i>0){Collections.swap(all,i,i-1);save(all);render()}}
  private fun streak():Int{var n=0;val c=Calendar.getInstance();while(n<366){val d=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.time);if(done.any{it.endsWith("|$d")}){n++;c.add(Calendar.DAY_OF_YEAR,-1)}else break};return n}
  private fun rangeDates():List<String> = if(range==0)listOf(today()) else (6 downTo 0).map{o->Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,-o)}.let{SimpleDateFormat("yyyy-MM-dd",Locale.US).format(it.time)}}
