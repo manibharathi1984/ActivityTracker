@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             }
             nav.addView(item,LinearLayout.LayoutParams(0,dp(62),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
         }
-        root.addView(nav);setContentView(root);clearShadows(root);scroll.post{scroll.scrollTo(0,previousScroll)}
+        root.addView(nav);setContentView(root);clearShadows(root);Last.theme(this,root);scroll.post{scroll.scrollTo(0,previousScroll)}
         when(tab){"Walking"->walking(); "TAP"->tapHome(); "Habits"->body.addView(MyHabitsPanel(this),lp()); else->settings()}
     }
     private fun navIcon(name:String):Int=when(name){
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
     private fun tapHome(){
         header("TAP","A simple counter for every tap.")
         val tabs=row().apply{addView(pill("Single Tap",tapPage=="Single Tap"){tapPage="Single Tap";draw()},LinearLayout.LayoutParams(0,dp(46),1f).apply{rightMargin=dp(5)});addView(pill("Double Tap",tapPage=="Double Tap"){tapPage="Double Tap";draw()},LinearLayout.LayoutParams(0,dp(46),1f).apply{leftMargin=dp(5)})}
-        body.addView(tabs);body.addView(space(16))
+        body.addView(tabs);body.addView(space(16));actionButton("My counters"){Last.counters(this)};body.addView(space(8))
         if(tapPage=="Single Tap"){
             val count=taps.getInt("single",0)
             body.addView(counterCard("SINGLE TAP","$count","Tap the button to increase the count."){taps.edit().putInt("single",count+1).apply();draw()})
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
         
     }
     private fun extraSettings(){
-        actionButton("Height & Weight"){bodyDialog()};body.addView(space(8))
+        actionButton("Dark mode on/off"){Last.toggleDark(this)};body.addView(space(8));actionButton("Change theme colour"){Last.nextColor(this)};body.addView(space(8));actionButton("Auto start: set battery to Unrestricted"){startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))};body.addView(space(8));actionButton("Height & Weight"){bodyDialog()};body.addView(space(8))
         actionButton("Backup data"){createFile(21,"activity-backup.json","application/json")};body.addView(space(8))
         actionButton("Restore data"){startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),22)};body.addView(space(8))
         actionButton("Export CSV"){createFile(23,"activity.csv","text/csv")}

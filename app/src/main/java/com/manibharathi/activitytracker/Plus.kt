@@ -36,7 +36,7 @@ object Plus {
 
         habits(c).forEach { (id, name) ->
             val at = prefs.getInt("remind|$id", -1)
-            if (at >= 0 && minute - at in 0..120 && "$id|$today" !in done(c) && prefs.getString("sent|$id", "") != today) {
+            if (at >= 0 && minute - at in 0..120 && "$id|$today" !in done(c) && Last.due(c, id, today) && prefs.getString("sent|$id", "") != today) {
                 send(c, id.toInt(), "Habit reminder", name)
                 prefs.edit().putString("sent|$id", today).apply()
             }
@@ -103,7 +103,7 @@ object Plus {
         set.add("$id|$date")
         p(c).edit().putStringSet("skip", set).apply()
     }
-    fun skipped(c: Context, id: Long, date: String) = p(c).getStringSet("skip", emptySet())?.contains("$id|$date") == true
+    fun skipped(c: Context, id: Long, date: String) = !Last.due(c, id, date) || p(c).getStringSet("skip", emptySet())?.contains("$id|$date") == true
 
     fun dashboard(c: Context) {
         val today = TrackerPrefs.today()

@@ -82,7 +82,7 @@ object ScheduleManager {
         } else {
             if (resetIfStarting) TrackerPrefs.resetBaseline(c)
             val i = Intent(c, StepTrackingService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            runCatching { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
         }
         scheduleNext(c, Calendar.getInstance())
     }

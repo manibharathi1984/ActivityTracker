@@ -37,7 +37,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
  }
  private fun homePage(){
   headingAction("My Habits"){report=true;render()}
-  val items=load();val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
+  val items=load().filter{Last.due(host,it.id,date)};val completed=items.count{isDone(it.id,date)};val pct=if(items.isEmpty())0 else completed*100/items.size
   val hero=LinearLayout(host).apply{orientation=VERTICAL;setPadding(dp(22),dp(25),dp(22),dp(24));background=gradient()}
   hero.addView(label("TODAY  •  ${pretty(date)}",10f,Color.rgb(239,235,255),true))
   hero.addView(label(if(items.isNotEmpty()&&pct==100)"All done. Great work!" else "Today's progress",20f,white,true))
@@ -81,6 +81,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
       menu.menu.add("Count").setOnMenuItemClickListener{Plus.count(host,item.id,date,item.target){markDone(item.id)};true}
       menu.menu.add("Timer").setOnMenuItemClickListener{Plus.timer(host,item.target){markDone(item.id)};true}
       menu.menu.add("Skip this day").setOnMenuItemClickListener{Plus.skip(host,item.id,date);render();true}
+      menu.menu.add("Days").setOnMenuItemClickListener{Last.days(host,item.id){render()};true}
       menu.menu.add("Note").setOnMenuItemClickListener{More.note(host,item.id,date);true}
       menu.menu.add("Move Up").setOnMenuItemClickListener{moveUp(item.id);true}
       menu.menu.add("Edit Activity").setOnMenuItemClickListener{editDialog(item);true}
@@ -96,7 +97,7 @@ class MyHabitsPanel(private val host:Activity):LinearLayout(host){
   headingAction("Habit report")
   val seg=LinearLayout(host).apply{background=shape(Color.rgb(237,234,251),16);setPadding(dp(5),dp(5),dp(5),dp(5))}
   seg.addView(switchButton("Today",range==0){range=0;render()},LayoutParams(0,dp(46),1f));seg.addView(switchButton("Last 7 days",range==1){range=1;render()},LayoutParams(0,dp(46),1f));page.addView(seg);page.addView(space(20))
-  val items=load();val dates=rangeDates();val possible=items.size*dates.size;val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
+  val items=load();val dates=rangeDates();val possible=dates.sumOf{d->items.count{Last.due(host,it.id,d)||isDone(it.id,d)}};val completed=dates.sumOf{d->items.count{isDone(it.id,d)}};val pending=possible-completed;val pct=if(possible==0)0 else completed*100/possible
   val summary=card().apply{setPadding(dp(24),dp(28),dp(24),dp(28));minimumHeight=dp(230);gravity=Gravity.CENTER_VERTICAL}
   summary.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(88,76,239),Color.rgb(24,174,222))).apply{
    cornerRadius=dp(22).toFloat()

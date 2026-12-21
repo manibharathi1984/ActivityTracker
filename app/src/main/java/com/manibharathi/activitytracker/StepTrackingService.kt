@@ -93,7 +93,7 @@ class StepTrackingService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun refreshNotification() {
-        More.goalCheck(this)
+        More.goalCheck(this); StepWidget.refresh(this)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(71, notification())
     }
     private fun createChannel() {
