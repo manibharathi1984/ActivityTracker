@@ -1,4 +1,4 @@
-name: Android Build
+name: Activity Tracker Release Build
 on:
   push:
     branches: [ "main" ]
@@ -27,12 +27,15 @@ jobs:
           echo "Using SDK manager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk activity.apk
+      - name: Build release APK
+        run: gradle --no-daemon assembleRelease
+      - name: Verify and rename release APK
+        run: |
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$APK"
+          cp "$APK" ActivityTracker-release-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: activity.apk
-          path: activity.apk
+          name: ActivityTracker-release-unsigned
+          path: ActivityTracker-release-unsigned.apk
           retention-days: 14
