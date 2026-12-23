@@ -1,4 +1,4 @@
-name: Activity Tracker Release Build
+name: Activity Tracker Signed Release Build
 on:
   push:
     branches: [ "main" ]
@@ -27,15 +27,29 @@ jobs:
           echo "Using SDK manager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - name: Build release APK
-        run: gradle --no-daemon assembleRelease
-      - name: Verify and rename release APK
+      - name: Prepare release signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$APK"
-          cp "$APK" ActivityTracker-release-unsigned.apk
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/activitytracker-release.jks"
+          test -s "$RUNNER_TEMP/activitytracker-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/activitytracker-release.jks" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=${{ secrets.STORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        run: gradle --no-daemon assembleRelease
+      - name: Verify signature and prepare APK
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          cp "$APK" ActivityTracker-release-signed.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ActivityTracker-release-unsigned
-          path: ActivityTracker-release-unsigned.apk
+          name: ActivityTracker-release-signed
+          path: ActivityTracker-release-signed.apk
           retention-days: 14
